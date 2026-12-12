@@ -7,6 +7,10 @@ Q=${QUALIFIER:-$(date -u +%Y%m%d%H%M)}
 VER=$(sed -n 's/.*version="\([0-9.]*\)\.qualifier".*/\1/p' feature/feature.xml | head -1)
 rm -rf build; mkdir -p build/p2src/features build/p2src/plugins build/feat build/p2
 sed "s/\.qualifier/.$Q/" feature/feature.xml > build/feat/feature.xml
+# Pre-release check of Multi-Caret and JSON Tools before they have update sites: WITH_NEW=1 adds them to the feature.
+if [ "${WITH_NEW:-}" = 1 ]; then
+  sed -i 's|</requires>|   <import feature="dev.multicaret.feature"/>\n      <import feature="dev.jsontools.feature"/>\n   </requires>|' build/feat/feature.xml
+fi
 jar --create --file "build/p2src/features/dev.platypus.feature_$VER.$Q.jar" -C build/feat feature.xml
 L=$(ls "$DBEAVER_DIR"/plugins/org.eclipse.equinox.launcher_*.jar | head -1)
 java -jar "$L" -nosplash -consoleLog -data "$PWD/build/ws" -application org.eclipse.equinox.p2.publisher.FeaturesAndBundlesPublisher \
