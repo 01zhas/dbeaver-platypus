@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <feature id="dev.platypus.feature" label="Platypus: the 01zhas plug-in suite for DBeaver" version="0.1.0.qualifier" provider-name="01zhas">
-   <description>One install, always the latest of every plug-in: SQL Ghost Text, Data Profiler and Workspace Tabs. Contains no code of its own; each plug-in stays independently installable and releasable.</description>
+   <description>One install, always the latest of every plug-in: SQL Ghost Text, Data Profiler, Workspace Tabs and DBeaver's own Office (Excel) support. Contains no code of its own; each plug-in stays independently installable and releasable.</description>
    <copyright>Copyright (c) 2026 the Platypus contributors</copyright>
    <license>Apache License 2.0. See the LICENSE file of the project.</license>
    <requires>
       <import feature="dev.sqlghost.dbeaver.feature"/>
       <import feature="dev.dataprofiler.feature"/>
       <import feature="com.abapblog.verticaltabs.feature"/>
+      <import feature="org.jkiss.dbeaver.ext.office.feature"/>
    </requires>
 </feature>

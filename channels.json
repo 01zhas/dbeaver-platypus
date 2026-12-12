@@ -2,11 +2,13 @@
   "stable": [
     "https://01zhas.github.io/dbeaver-sql-autocomplete/update/stable/",
     "https://01zhas.github.io/dbeaver-data-profiler/update/",
-    "https://01zhas.github.io/dbeaver-workspace-tabs/update/"
+    "https://01zhas.github.io/dbeaver-workspace-tabs/update/",
+    "https://dbeaver.io/update/office/latest/"
   ],
   "beta": [
     "https://01zhas.github.io/dbeaver-sql-autocomplete/update/beta/",
     "https://01zhas.github.io/dbeaver-data-profiler/update/",
-    "https://01zhas.github.io/dbeaver-workspace-tabs/update/"
+    "https://01zhas.github.io/dbeaver-workspace-tabs/update/",
+    "https://dbeaver.io/update/office/latest/"
   ]
 }
