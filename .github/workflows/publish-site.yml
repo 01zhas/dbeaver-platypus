@@ -1,0 +1,47 @@
+name: Publish update site
+
+# Manual only. Adds this build as an immutable release under update/releases/<version> on gh-pages and rewrites the
+# stable and beta composite repositories (tools/site.py). Served at https://01zhas.github.io/dbeaver-platypus/update/ .
+# Creates no GitHub release. Publish the plug-ins' own update sites first: the composites point at them.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/dbeaver-runtime
+      - run: bash tools/package.sh
+      - name: Push update/ to gh-pages
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          rm -rf /tmp/pages && mkdir /tmp/pages
+          if git ls-remote --exit-code --heads "$url" gh-pages >/dev/null; then
+            git clone --quiet --depth 1 --branch gh-pages "$url" /tmp/pages
+          else
+            git -C /tmp/pages init --quiet --initial-branch gh-pages
+            git -C /tmp/pages remote add origin "$url"
+          fi
+          python3 tools/site.py /tmp/pages/update build/p2 "$(cat build/version.txt)"
+          touch /tmp/pages/.nojekyll
+          cd /tmp/pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit --quiet -m "Platypus site from ${GITHUB_SHA::7}" || { echo "nothing to publish"; exit 0; }
+          git push --quiet origin gh-pages
