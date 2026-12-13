@@ -31,7 +31,7 @@ public final class PlatypusPreferences extends PreferencePage implements IWorkbe
         {"org.jkiss.dbeaver.data.office", "Office Support (Excel)", "", "DBeaver's own extension: Export data > XLSX"},
     };
     private final Button[] boxes = new Button[SUITE.length];
-    private Button welcome, animate;
+    private Button welcome, animate, status;
 
     @Override
     public void init(IWorkbench workbench) {
@@ -52,6 +52,10 @@ public final class PlatypusPreferences extends PreferencePage implements IWorkbe
         animate.setText("Animate the welcome window");
         animate.setSelection(Prefs.get(Prefs.ANIMATE, true));
         animate.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1));
+        status = new Button(c, SWT.CHECK);
+        status.setText("Show Platypus in the status bar (applies after restart)");
+        status.setSelection(Prefs.get(Prefs.STATUS, true));
+        status.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1));
         Button open = new Button(c, SWT.PUSH);
         open.setText("Open Welcome window");
         open.addListener(SWT.Selection, e -> WelcomeDialog.show(getShell()));
@@ -79,6 +83,7 @@ public final class PlatypusPreferences extends PreferencePage implements IWorkbe
     public boolean performOk() {
         Prefs.put(Prefs.WELCOME, welcome.getSelection());
         Prefs.put(Prefs.ANIMATE, animate.getSelection());
+        Prefs.put(Prefs.STATUS, status.getSelection());
         for (int i = 0; i < SUITE.length; i++) {
             if (boxes[i] != null && !boxes[i].isDisposed()) {
                 IEclipsePreferences n = InstanceScope.INSTANCE.getNode(SUITE[i][0]);

@@ -8,6 +8,7 @@ final class Prefs {
     static final String NODE = "dev.platypus.dbeaver";
     static final String WELCOME = "welcome.show";       // show the welcome window at startup (until closed once with the box cleared)
     static final String SEEN = "welcome.seenVersion";   // last Platypus version whose welcome was shown
+    static final String STATUS = "status.show";
     static final String ANIMATE = "welcome.animate";
 
     static IEclipsePreferences node() {

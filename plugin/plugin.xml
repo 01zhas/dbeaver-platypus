@@ -17,4 +17,11 @@
          <command commandId="dev.platypus.welcome" label="Platypus Welcome" style="push"/>
       </menuContribution>
    </extension>
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution locationURI="toolbar:org.eclipse.ui.trim.status">
+         <toolbar id="dev.platypus.status">
+            <control class="dev.platypus.StatusIndicator" id="dev.platypus.statusIndicator"/>
+         </toolbar>
+      </menuContribution>
+   </extension>
 </plugin>
