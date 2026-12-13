@@ -31,6 +31,7 @@ public final class PlatypusPreferences extends PreferencePage implements IWorkbe
         {"org.jkiss.dbeaver.data.office", "Office Support (Excel)", "", "DBeaver's own extension: Export data > XLSX"},
     };
     private final Button[] boxes = new Button[SUITE.length];
+    private Button welcome, animate;
 
     @Override
     public void init(IWorkbench workbench) {
@@ -43,6 +44,18 @@ public final class PlatypusPreferences extends PreferencePage implements IWorkbe
         Label intro = new Label(c, SWT.WRAP);
         intro.setText("Plug-ins of the Platypus suite. \"Enabled\" applies at once; reopen the JSON Tree panel after changing it.");
         intro.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1));
+        welcome = new Button(c, SWT.CHECK);
+        welcome.setText("Show the welcome window at startup");
+        welcome.setSelection(Prefs.get(Prefs.WELCOME, true));
+        welcome.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1));
+        animate = new Button(c, SWT.CHECK);
+        animate.setText("Animate the welcome window");
+        animate.setSelection(Prefs.get(Prefs.ANIMATE, true));
+        animate.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1));
+        Button open = new Button(c, SWT.PUSH);
+        open.setText("Open Welcome window");
+        open.addListener(SWT.Selection, e -> WelcomeDialog.show(getShell()));
+        open.setLayoutData(new GridData(SWT.LEFT, SWT.TOP, false, false, 2, 1));
         for (int i = 0; i < SUITE.length; i++) {
             String[] s = SUITE[i];
             Bundle b = Platform.getBundle(s[0]);
@@ -64,6 +77,8 @@ public final class PlatypusPreferences extends PreferencePage implements IWorkbe
 
     @Override
     public boolean performOk() {
+        Prefs.put(Prefs.WELCOME, welcome.getSelection());
+        Prefs.put(Prefs.ANIMATE, animate.getSelection());
         for (int i = 0; i < SUITE.length; i++) {
             if (boxes[i] != null && !boxes[i].isDisposed()) {
                 IEclipsePreferences n = InstanceScope.INSTANCE.getNode(SUITE[i][0]);
