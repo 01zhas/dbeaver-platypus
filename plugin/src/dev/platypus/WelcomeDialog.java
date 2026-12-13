@@ -176,8 +176,8 @@ final class WelcomeDialog {
     private void paint(GC gc) {
         Display d = shell.getDisplay();
         Rectangle area = canvas.getClientArea();
-        RGB bg = d.getSystemColor(SWT.COLOR_WIDGET_BACKGROUND).getRGB();
-        RGB fg = d.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND).getRGB();
+        RGB bg = shell.getBackground().getRGB(); // the themed shell colours (dark theme), not the GTK system colours
+        RGB fg = shell.getForeground().getRGB();
         boolean dark = (bg.red * 299 + bg.green * 587 + bg.blue * 114) / 1000 < 128;
         Color cBg = new Color(d, bg), cFg = new Color(d, fg), cDim = mix(d, fg, bg, 0.35f), cCard = mix(d, bg, fg, dark ? 0.10f : 0.045f);
         Color cEdge = mix(d, bg, fg, dark ? 0.22f : 0.14f);
