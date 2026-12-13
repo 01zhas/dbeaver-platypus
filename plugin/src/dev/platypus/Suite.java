@@ -6,17 +6,17 @@ final class Suite {
     record Item(String bundle, String name, String tagline, String keys, int rgb, String page, boolean switchable) { }
 
     static final Item[] ITEMS = {
-        new Item("dev.sqlghost.dbeaver", "SQL Ghost Text", "Grey inline completion learned from your history and your schema: tables, columns, joins, values.",
+        new Item("dev.sqlghost.dbeaver", "SQL Ghost Text", "Suggests the rest of your SQL as grey text, learned from your own queries and your schema.",
             "Tab accept  ·  → one token  ·  Esc dismiss", 0x7C6CF0, "dev.sqlghost.preferences", false),
-        new Item("dev.dataprofiler.dbeaver", "Data Profiler", "Profile any result set in a click: counts, nulls, ranges, distributions and charts.",
+        new Item("dev.dataprofiler.dbeaver", "Data Profiler", "Counts, nulls, ranges and charts for any result set.",
             "Result panel  ›  Data Profiler  ›  Run", 0x2FB67C, null, false),
-        new Item("com.abapblog.verticaltabs", "Workspace Tabs", "Every open script in one searchable list: group, pin, filter, new script with a chosen connection.",
+        new Item("com.abapblog.verticaltabs", "Workspace Tabs", "All open scripts in one list you can search, group and pin.",
             "Window  ›  Show View  ›  Workspace Tabs", 0xF29D38, null, false),
-        new Item("dev.multicaret.dbeaver", "Multi-Caret", "Edit many places at once: next and all occurrences, carets above and below, wrap, lines to IN list.",
+        new Item("dev.multicaret.dbeaver", "Multi-Caret", "Edit several places at once: next occurrence, carets above and below, wrap, list to IN (...).",
             "Alt+J  ·  Ctrl+Alt+Shift+J  ·  Ctrl+Alt+L", 0xE5527A, null, true),
-        new Item("dev.jsontools.dbeaver", "JSON Tools", "JSON cells as a tree. Search by key or value, copy the path, the SQL expression or a ready WHERE.",
+        new Item("dev.jsontools.dbeaver", "JSON Tools", "Browse a JSON cell as a tree. Search, and copy the path or a WHERE clause.",
             "Result panel  ›  JSON Tree", 0x34A8E0, null, true),
-        new Item("org.jkiss.dbeaver.data.office", "Office Support", "DBeaver's own Excel (XLSX) export and import, included in the suite.",
+        new Item("org.jkiss.dbeaver.data.office", "Office Support", "DBeaver's own Excel export and import.",
             "Export data  ›  XLSX", 0x8A94A6, null, false),
     };
 

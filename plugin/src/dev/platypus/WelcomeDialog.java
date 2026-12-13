@@ -193,7 +193,7 @@ final class WelcomeDialog {
         gc.setFont(body);
         gc.setForeground(cDim);
         Bundle self = Platform.getBundle(Prefs.NODE);
-        gc.drawString((news ? "What's new" : "Six plug-ins, one install") + (self == null ? "" : "   ·   " + self.getVersion()), PAD + 2, 62, true);
+        gc.drawString((news ? "What's new" : "The suite") + (self == null ? "" : "   ·   " + self.getVersion()), PAD + 2, 62, true);
         gc.setAlpha(255);
         if (news) {
             int y = HEAD;
@@ -240,7 +240,7 @@ final class WelcomeDialog {
         gc.drawString(it.name(), r.x + 26, r.y + 12, true);
         Bundle b = Platform.getBundle(it.bundle());
         boolean off = it.switchable() && !Prefs.nodeFor(it.bundle()).getBoolean("enabled", true);
-        String state = b == null ? "not installed" : off ? "switched off" : "ready  " + b.getVersion().getMajor() + "." + b.getVersion().getMinor() + "." + b.getVersion().getMicro();
+        String state = b == null ? "not installed" : off ? "switched off" : "installed  " + b.getVersion().getMajor() + "." + b.getVersion().getMinor() + "." + b.getVersion().getMicro();
         gc.setFont(small);
         gc.setForeground(b == null || off ? cDim : accent);
         Point sz = gc.textExtent(state);

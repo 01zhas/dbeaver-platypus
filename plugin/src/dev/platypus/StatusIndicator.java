@@ -21,7 +21,7 @@ public final class StatusIndicator extends WorkbenchWindowControlContribution {
             l.setVisible(false);
             return l;
         }
-        l.setText("◆ Platypus");
+        l.setText("Platypus");
         l.setToolTipText("Platypus: click for the plug-in suite overview");
         l.addListener(SWT.MouseUp, e -> WelcomeDialog.show(l.getShell()));
         Display d = l.getDisplay();
@@ -31,12 +31,12 @@ public final class StatusIndicator extends WorkbenchWindowControlContribution {
                 if (l.isDisposed()) {
                     return;
                 }
-                String text = "◆ Platypus";
+                String text = "Platypus";
                 Control f = d.getFocusControl();
                 if (f instanceof StyledText st && !st.isDisposed()) {
                     int n = st.getSelectionRanges().length / 2;
                     if (n > 1) {
-                        text = "◆ " + n + " carets";
+                        text = "" + n + " carets";
                     }
                 }
                 if (!text.equals(l.getText())) {
