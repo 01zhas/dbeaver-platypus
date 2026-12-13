@@ -1,0 +1,13 @@
+Platypus Portable (offline)
+===========================
+One ZIP, no update site, no network. It contains Platypus and the exact versions of every plug-in it requires:
+SQL Ghost Text, Data Profiler, Workspace Tabs, Multi-Caret, JSON Tools and DBeaver Office Support (Excel).
+
+Install: DBeaver > Help > Install New Software... > Add... > Archive... > choose this ZIP > select "Platypus" > Next.
+Clear "Contact all update sites during install to find required software" so that only this ZIP is read.
+Restart DBeaver. Update later = install a newer Platypus Portable ZIP the same way; uninstall via
+Help > Installed Software (removing Platypus removes the plug-ins it brought, unless installed separately).
+
+Third-party: DBeaver Office Support (org.jkiss.dbeaver.ext.office.feature, DBeaver Corp, Apache License 2.0) is included
+unmodified from https://dbeaver.io/update/office/latest/ with its Apache Commons / POI bundles, each under Apache-2.0.
+Needs the Java 25 that DBeaver 26.2 bundles. Platypus itself: Apache-2.0 (LICENSE.txt).

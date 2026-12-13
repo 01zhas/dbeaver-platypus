@@ -23,6 +23,13 @@ DBeaver: **Help → Install New Software… → Add…**, then enter the channel
 Later: **Help → Installed Software → Update…** takes the newest version of each plug-in. Uninstalling Platypus removes
 the plug-ins it brought in, unless you installed one of them separately.
 
+## Portable (offline)
+
+One ZIP with Platypus and every plug-in at pinned versions (SQL Ghost Text, Data Profiler, Workspace Tabs, Multi-Caret, JSON Tools,
+Office Support), no update site and no network: **Help → Install New Software… → Add… → Archive…**, clear *Contact all update
+sites during install*, select *Platypus*. Build: `DBEAVER_DIR=… tools/portable.sh <source>...` (see the header of that script;
+sources are unpacked p2 repositories or URLs). See [docs/PORTABLE.txt](docs/PORTABLE.txt).
+
 ## How it works
 
 `feature/feature.xml` imports the three plug-in features without a version, so p2 resolves the newest one in the
