@@ -5,6 +5,7 @@ One install, always the latest of every plug-in in the suite:
 - [SQL Ghost Text](https://github.com/01zhas/dbeaver-sql-autocomplete)
 - [Data Profiler](https://github.com/01zhas/dbeaver-data-profiler)
 - [Workspace Tabs](https://github.com/01zhas/dbeaver-workspace-tabs)
+- [Multi-Caret](https://github.com/01zhas/dbeaver-multi-caret) and [JSON Tools](https://github.com/01zhas/dbeaver-json-tools): in the portable ZIP now; they join the online channels once their update sites are published.
 - DBeaver Office Support (Excel/XLSX export and import), DBeaver's own Apache-2.0 extension, taken from `https://dbeaver.io/update/office/latest/`; not copied or modified. It needs the Java 25 that DBeaver 26.2 bundles.
 
 Platypus is a **meta-package, not a copy**: a p2 feature with no code of its own that requires the feature of each
@@ -49,3 +50,5 @@ python3 tools/site.py SITE_DIR build/p2 <version>  # compose the gh-pages update
 See [docs/DESIGN.md](docs/DESIGN.md) for the decision and its risks.
 
 License: Apache-2.0.
+
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · License: Apache-2.0.
