@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 Q=${QUALIFIER:-$(date -u +%Y%m%d%H%M)}
 VER=$(sed -n 's/.*version="\([0-9.]*\)\.qualifier".*/\1/p' feature/feature.xml | head -1)
 rm -rf build; mkdir -p build/p2src/features build/p2src/plugins build/feat build/p2
+bash tools/bundle.sh build/p2src "$Q"
 sed "s/\.qualifier/.$Q/" feature/feature.xml > build/feat/feature.xml
 # Pre-release check of Multi-Caret and JSON Tools before they have update sites: WITH_NEW=1 adds them to the feature.
 if [ "${WITH_NEW:-}" = 1 ]; then

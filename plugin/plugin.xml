@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+   <extension point="org.eclipse.ui.preferencePages">
+      <page id="dev.platypus.preferences" name="Platypus" class="dev.platypus.PlatypusPreferences"/>
+   </extension>
+</plugin>

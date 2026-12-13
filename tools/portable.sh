@@ -10,6 +10,7 @@ Q=${QUALIFIER:-$(date -u +%Y%m%d%H%M)}
 VER=$(sed -n 's/.*version="\([0-9.]*\)\.qualifier".*/\1/p' feature/feature.xml | head -1)
 rm -rf build/portable; mkdir -p build/portable/src build/portable/feat build/portable/p2
 python3 tools/portable.py build/portable/src "$@" >build/portable/collected.txt
+bash tools/bundle.sh build/portable/src "$Q"
 sed "s/\.qualifier/.$Q/" feature/feature.xml > build/portable/feat/feature.xml
 # Same feature as the online one, plus every plug-in of the suite whose update site does not exist yet.
 for f in dev.multicaret.feature dev.jsontools.feature; do
