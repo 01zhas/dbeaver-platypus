@@ -17,29 +17,29 @@ public final class Startup implements IStartup {
         }
         Motion.probeAsync();
         Display d = Display.getDefault();
-        d.asyncExec(() -> attempt(d, version, 0));
+        d.asyncExec(() -> attempt(d, version));
     }
 
-    private static void attempt(Display d, String version, int tries) {
-        d.timerExec(tries == 0 ? 2500 : 3000, () -> {
-            Shell active = d.getActiveShell();
-            boolean otherWelcome = false;
+    private static void attempt(Display d, String version) {
+        d.timerExec(3000, () -> {
             for (Shell s : d.getShells()) {
                 if (s.isVisible() && s.getText() != null && s.getText().contains("SQL Ghost Text")) {
-                    otherWelcome = true; // do not stack on top of the SQL Ghost Text welcome
+                    attempt(d, version); // keep waiting until the SQL Ghost Text welcome is closed
+                    return;
                 }
             }
-            if (otherWelcome && tries < 6) {
-                attempt(d, version, tries + 1);
+            Shell main = null;
+            org.eclipse.ui.IWorkbenchWindow w = org.eclipse.ui.PlatformUI.getWorkbench().getActiveWorkbenchWindow();
+            if (w != null) {
+                main = w.getShell(); // parent is the workbench, so closing another dialog never closes this one
+            }
+            if (main == null) {
+                attempt(d, version);
                 return;
             }
-            Shell main = active != null ? active : (d.getShells().length > 0 ? d.getShells()[0] : null);
-            if (main != null) {
-                org.osgi.service.prefs.Preferences n = Prefs.node();
-                n.put(Prefs.SEEN, version);
-                Prefs.flush(Prefs.node());
-                WelcomeDialog.show(main);
-            }
+            Prefs.node().put(Prefs.SEEN, version); // marked seen only when it is really shown
+            Prefs.flush(Prefs.node());
+            WelcomeDialog.show(main);
         });
     }
 }
