@@ -15,6 +15,7 @@ public final class Startup implements IStartup {
         if (!Prefs.get(Prefs.WELCOME, true) || version.equals(Prefs.node().get(Prefs.SEEN, ""))) {
             return;
         }
+        Motion.probeAsync();
         Display d = Display.getDefault();
         d.asyncExec(() -> attempt(d, version, 0));
     }

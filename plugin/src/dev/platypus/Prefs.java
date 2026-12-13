@@ -20,7 +20,11 @@ final class Prefs {
     }
 
     static boolean get(String key, boolean def) {
-        return node().getBoolean(key, def);
+        try {
+            return node().getBoolean(key, def);
+        } catch (Throwable e) {
+            return def; // no preference service (stand-alone preview)
+        }
     }
 
     static void put(String key, boolean v) {
