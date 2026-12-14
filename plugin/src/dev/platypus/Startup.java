@@ -22,6 +22,10 @@ public final class Startup implements IStartup {
 
     private static void attempt(Display d, String version) {
         d.timerExec(3000, () -> {
+            if (org.eclipse.ui.PlatformUI.getWorkbench().isStarting()) {
+                attempt(d, version); // the workbench is still starting: do not compete with it for the UI thread
+                return;
+            }
             for (Shell s : d.getShells()) {
                 if (s.isVisible() && s.getText() != null && s.getText().contains("SQL Ghost Text")) {
                     attempt(d, version); // keep waiting until the SQL Ghost Text welcome is closed

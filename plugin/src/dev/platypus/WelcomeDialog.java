@@ -11,7 +11,7 @@ import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.FontData;
 import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
@@ -55,6 +55,12 @@ final class WelcomeDialog {
     private float headAngle = 6, focusX, focusY;
     private boolean hasFocus;
     private long paintNs, paints;
+    private Image leftImg, chromeImg, codeImg, gridImg;
+    private String leftKey = "", chromeKey = "", codeKey = "";
+    private int lhCache, codeFx, codeFy;
+    private boolean codeHas;
+    private final java.util.List<int[]> aliasCarets = new java.util.ArrayList<>();
+    private int[] typeCaret;
 
     static void show(Shell parent) {
         if (open != null && !open.isDisposed()) {
@@ -89,6 +95,11 @@ final class WelcomeDialog {
             small.dispose();
             mono.dispose();
             mascot.dispose();
+            for (Image im : new Image[] {leftImg, chromeImg, codeImg, gridImg}) {
+                if (im != null) {
+                    im.dispose();
+                }
+            }
             colors.values().forEach(Color::dispose);
         });
         shell.setLayout(new GridLayout(1, false));
@@ -209,7 +220,9 @@ final class WelcomeDialog {
         skip.getParent().layout();
         canvas.redraw();
         if (Boolean.getBoolean("platypus.debug")) {
-            System.out.println("platypus welcome: " + paints + " paints, avg " + (paintNs / Math.max(1, paints) / 1000) + " us");
+            long n = Math.max(1, paints);
+            System.out.println("platypus welcome: cache=" + CACHE + " paints=" + paints + " avg_us=" + (paintNs / n / 1000) + " max_us=" + (maxNs / 1000)
+                + " over16ms=" + slow + " text_ops/frame=" + (textOps / n) + " extent_calls/frame=" + (extMiss / n));
         }
     }
 
@@ -234,7 +247,12 @@ final class WelcomeDialog {
             lastBeat = b;
             canvas.redraw(LEFT - 14, ROWS_Y - 8, LCOL + 22, ROW * Suite.ITEMS.length + 16, false);
         }
-        d.timerExec(33, this::frame);
+        // a slow machine gets fewer frames (time-based animation stays in step); a very slow one jumps to the final frame
+        if (paints > 15 && paintEma > 30e6) {
+            finish();
+            return;
+        }
+        d.timerExec(paintEma > 14e6 ? 55 : 33, this::frame);
     }
 
     private static int beat(double t) {
@@ -308,6 +326,35 @@ final class WelcomeDialog {
         }
     }
 
+
+    // ---- text helpers: every string goes through here so the work per frame can be counted and cached ----
+
+    private static final boolean CACHE = !Boolean.getBoolean("platypus.nocache");
+    private final Map<String, Integer> extents = new HashMap<>();
+    private long textOps, extMiss, maxNs, slow;
+    private double paintEma;   // smoothed paint time in ns, drives the frame rate
+    private static final long SLOW_PAINT = Long.getLong("platypus.slowpaint", 0);   // test hook: fake slow machine, ms
+
+    private void text(GC gc, String s, int x, int y) {
+        textOps++;
+        gc.drawText(s, x, y, true);
+    }
+
+    private int tw(GC gc, String s) {
+        if (!CACHE) {
+            extMiss++;
+            return gc.textExtent(s).x;
+        }
+        String k = System.identityHashCode(gc.getFont()) + ":" + s;
+        Integer v = extents.get(k);
+        if (v == null) {
+            extMiss++;
+            v = gc.textExtent(s).x;
+            extents.put(k, v);
+        }
+        return v;
+    }
+
     // ---- painting ----
 
     private void paint(GC gc) {
@@ -323,7 +370,7 @@ final class WelcomeDialog {
         int muted = mix(fg, bg, 0.62), line = mix(fg, bg, 0.16);
         int accent = dark ? 0xD6A06A : 0x8A5A2E;
 
-        drawLeft(gc, t, muted);
+        paintLeft(gc, t, muted, a);
         int sx = stageX(), px = sx, wy = 126, pw = a.width - 28 - sx, py = wy, ph = a.height - 24 - wy;
         if (pw < 300 || ph < 240) {
             return;
@@ -350,7 +397,20 @@ final class WelcomeDialog {
         mascot.draw(gc, shell.getDisplay(), ox, oy, ms, headAngle, ink);
         drawStage(gc, t, px, py, pw, ph, muted, line, accent);
         drawRipples(gc, t, ox, oy, ms);
-        paintNs += System.nanoTime() - t0;
+        if (SLOW_PAINT > 0) {
+            try {
+                Thread.sleep(SLOW_PAINT);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        long ns = System.nanoTime() - t0;
+        paintEma = paints < 3 ? ns : paintEma * 0.85 + ns * 0.15;
+        paintNs += ns;
+        maxNs = Math.max(maxNs, ns);
+        if (ns > 16_600_000L) {
+            slow++;
+        }
         paints++;
     }
 
@@ -370,16 +430,39 @@ final class WelcomeDialog {
         gc.setAlpha(255);
     }
 
+    /** The left column only changes when the beat, the hovered row or the news toggle changes: draw it once into an image. */
+    private void paintLeft(GC gc, double t, int muted, Rectangle a) {
+        if (!CACHE) {
+            drawLeft(gc, t, muted);
+            return;
+        }
+        String key = beat(t) + "|" + hover + "|" + news + "|" + a.height;
+        if (leftImg == null || !key.equals(leftKey)) {
+            if (leftImg != null) {
+                leftImg.dispose();
+            }
+            leftKey = key;
+            leftImg = new Image(gc.getDevice(), (g, iw, ih) -> {
+                g.setAntialias(SWT.ON);
+                g.setTextAntialias(SWT.ON);
+                g.setBackground(col(bg));
+                g.fillRectangle(0, 0, iw, ih);
+                drawLeft(g, t, muted);
+            }, stageX(), a.height);
+        }
+        gc.drawImage(leftImg, 0, 0);
+    }
+
     private void drawLeft(GC gc, double t, int muted) {
         int accent = dark ? 0xD6A06A : 0x8A5A2E;
         gc.setFont(title);
         gc.setForeground(col(fg));
-        gc.drawText("Platypus", LEFT, 28, true);
+        text(gc, "Platypus", LEFT, 28);
         gc.setFont(body);
         gc.setForeground(col(muted));
         int y = 66;
         for (String s : new String[] {"Complete, edit, inspect.", "Without leaving the editor."}) {
-            gc.drawText(s, LEFT, y, true);
+            text(gc, s, LEFT, y);
             y += gc.getFontMetrics().getHeight() + 1;
         }
         int active = beat(t);
@@ -388,7 +471,7 @@ final class WelcomeDialog {
             for (String s : Suite.NEWS) {
                 gc.setForeground(col(fg));
                 for (String l : wrap(gc, s, LCOL)) {
-                    gc.drawText(l, LEFT, y, true);
+                    text(gc, l, LEFT, y);
                     y += gc.getFontMetrics().getHeight() + 1;
                 }
                 y += 9;
@@ -409,7 +492,7 @@ final class WelcomeDialog {
             }
             gc.setFont(bold);
             gc.setForeground(col(ins ? (active >= 0 && !on ? mix(fg, bg, 0.62) : fg) : muted));
-            gc.drawText(it.name(), LEFT, ry, true);
+            text(gc, it.name(), LEFT, ry);
             gc.setFont(small);
             gc.setForeground(col(on ? fg : muted));
             String desc = ins ? it.tagline() : "Not installed. " + it.tagline();
@@ -418,7 +501,7 @@ final class WelcomeDialog {
                 if (yy > ry + 21 + 14) {
                     break;
                 }
-                gc.drawText(l, LEFT, yy, true);
+                text(gc, l, LEFT, yy);
                 yy += 14;
             }
         }
@@ -429,7 +512,7 @@ final class WelcomeDialog {
         StringBuilder cur = new StringBuilder();
         for (String w : text.split(" ")) {
             String next = cur.length() == 0 ? w : cur + " " + w;
-            if (cur.length() > 0 && gc.textExtent(next).x > width) {
+            if (cur.length() > 0 && tw(gc, next) > width) {
                 out.add(cur.toString());
                 cur = new StringBuilder(w);
             } else {
@@ -446,32 +529,50 @@ final class WelcomeDialog {
 
     private record Seg(String text, int kind) { }   // kind: 0 text, 1 keyword, 2 ghost, 3 alias
 
-    private void drawStage(GC gc, double t, int px, int py, int pw, int ph, int muted, int line, int accent) {
-        hasFocus = false;
-        double water = out((t - 0.05) / 0.5);
-        gc.setBackground(col(dark ? mix(0, bg, 0.22) : mix(0xFFFFFF, bg, 0.7)));
-        gc.fillRectangle(px, py, (int) (pw * water), ph);
-        if (water < 1) {
-            gc.setForeground(col(line));
-            gc.drawLine(px, py, px + (int) (pw * water), py);
-            return;
+    private static final int RW = 112;   // width of the tab rail
+
+    private int panelFill() {
+        return dark ? mix(0, bg, 0.22) : mix(0xFFFFFF, bg, 0.7);
+    }
+
+    private int lineHeight(GC gc) {
+        if (lhCache == 0) {
+            Font f = gc.getFont();
+            gc.setFont(mono);
+            lhCache = gc.getFontMetrics().getHeight() + 5;
+            gc.setFont(f);
         }
-        gc.setForeground(col(mix(fg, bg, 0.28)));
-        gc.drawRectangle(px, py, pw, ph);
-        // water: a translucent band under the edge and a brighter 2 px line
+        return lhCache;
+    }
+
+    /** Wraps a drawing routine in an image that SWT re-renders per display scale (crisp on Retina), or draws directly. */
+    private Image image(GC gc, int w, int h, org.eclipse.swt.graphics.ImageGcDrawer d) {
+        return new Image(gc.getDevice(), d, w, h);
+    }
+
+    private void drawBand(GC gc, int x, int y, int w) {
         for (int i = 0; i < 14; i++) {
             gc.setAlpha(46 - i * 3);
             gc.setBackground(col(fg));
-            gc.fillRectangle(px + 1, py + 2 + i, pw - 1, 1);
+            gc.fillRectangle(x, y + i, w, 1);
         }
         gc.setAlpha(255);
+    }
+
+    /** Everything on the panel that never moves: fill, border, water, tab rail, line numbers. */
+    private void drawChrome(GC gc, int px, int py, int pw, int ph, int lh, int muted, int accent) {
+        gc.setAntialias(SWT.ON);
+        gc.setTextAntialias(SWT.ON);
+        gc.setBackground(col(panelFill()));
+        gc.fillRectangle(px, py, pw + 1, ph + 1);
+        gc.setForeground(col(mix(fg, bg, 0.28)));
+        gc.drawRectangle(px, py, pw, ph);
+        drawBand(gc, px + 1, py + 2, pw - 1);
         gc.setForeground(col(mix(fg, bg, 0.45)));
         gc.drawLine(px, py, px + pw, py);
         gc.drawLine(px, py + 1, px + pw, py + 1);
-        // rail
-        int rw = 112;
         gc.setBackground(col(mix(fg, bg, dark ? 0.08 : 0.06)));
-        gc.fillRectangle(px + 1, py + 2, rw, ph - 2);
+        gc.fillRectangle(px + 1, py + 2, RW, ph - 2);
         gc.setFont(small);
         String[][] rail = {{"Revenue", ""}, {"orders.sql", "a"}, {"refunds.sql", ""}, {"Scratch", ""}, {"events.sql", ""}, {"api_dump.sql", ""}};
         int yy = py + 12;
@@ -479,80 +580,99 @@ final class WelcomeDialog {
             boolean head = r[0].equals("Revenue") || r[0].equals("Scratch");
             if (r[1].equals("a")) {
                 gc.setBackground(col(mix(accent, bg, 0.18)));
-                gc.fillRectangle(px + 1, yy - 3, rw, 20);
+                gc.fillRectangle(px + 1, yy - 3, RW, 20);
                 gc.setBackground(col(accent));
                 gc.fillRectangle(px + 1, yy - 3, 2, 20);
             }
             gc.setForeground(col(head ? muted : (r[1].equals("a") ? fg : mix(fg, bg, 0.75))));
-            gc.drawText(r[0], px + (head ? 12 : 22), yy, true);
+            text(gc, r[0], px + (head ? 12 : 22), yy);
             yy += 22;
         }
+    }
 
-        // editor
-        gc.setFont(mono);
-        int lh = gc.getFontMetrics().getHeight() + 5;
-        int ex = px + rw + 14, ey = py + 14;
-        int b = beat(t);
+    private void drawStage(GC gc, double t, int px, int py, int pw, int ph, int muted, int line, int accent) {
+        hasFocus = false;
+        double water = out((t - 0.05) / 0.5);
+        if (water < 1) {
+            gc.setBackground(col(panelFill()));
+            gc.fillRectangle(px, py, (int) (pw * water), ph);
+            gc.setForeground(col(line));
+            gc.drawLine(px, py, px + (int) (pw * water), py);
+            return;
+        }
+        int lh = lineHeight(gc);
+        if (CACHE) {
+            String k = pw + "x" + ph + "x" + lh;
+            if (chromeImg == null || !k.equals(chromeKey)) {
+                if (chromeImg != null) {
+                    chromeImg.dispose();
+                }
+                chromeKey = k;
+                chromeImg = image(gc, pw + 1, ph + 1, (g, iw, ih) -> drawChrome(g, 0, 0, pw, ph, lh, muted, accent));
+            }
+            gc.drawImage(chromeImg, px, py);
+        } else {
+            drawChrome(gc, px, py, pw, ph, lh, muted, accent);
+        }
+
+        // editor text: depends only on a handful of discrete states, so it is drawn into an image per state
+        int ex = px + RW + 22, ey = py + 14;
         double t1 = INTRO, t2 = INTRO + BEAT, t3 = INTRO + 2 * BEAT, t4 = INTRO + 3 * BEAT;
-        boolean after1 = t >= t1 + 1.9, ghost = t >= t1 + 0.95 && !after1;
+        boolean started = t >= t1, after1 = t >= t1 + 1.9, ghost = t >= t1 + 0.95 && !after1;
         int typed = t < t1 + 0.1 ? 0 : (int) Math.min(4, (t - t1 - 0.1) / 0.16);
         if (t >= t1 + 0.95) {
             typed = 4;
         }
         int sel = t < t2 + 0.2 ? 0 : (int) Math.min(4, (t - t2 - 0.2) / 0.35 + 1);
         int ord = t < t2 + 1.8 ? 0 : (int) Math.min(3, (t - t2 - 1.8) / 0.2 + 1);
-        String alias = ord == 0 ? "o" : "ord".substring(0, ord);
         boolean selecting = ord == 0;
-        Seg[][] lines = {
-            {new Seg("SELECT", 1), new Seg(" c.name,", 0)},
-            t < t1 ? new Seg[] {} : (typed < 4 ? new Seg[] {new Seg("       " + "SUM(".substring(0, typed), 0)}
-                : new Seg[] {new Seg("       SUM(", 0), new Seg(alias, ghost ? 2 : 3), new Seg(".total) AS revenue", ghost ? 2 : 0)}),
-            {new Seg("FROM", 1), new Seg(" customers c", 0)},
-            {new Seg("JOIN", 1), new Seg(" orders ", 0), new Seg(alias, 3), new Seg(" ON ", 0), new Seg(alias, 3), new Seg(".customer_id = c.id", 0)},
-            {new Seg("WHERE", 1), new Seg(" ", 0), new Seg(alias, 3), new Seg(".status = 'paid'", 0)},
-        };
-        int aliasIdx = 0;
-        boolean caretOn = (t * 1.6) % 1.0 < 0.6;
-        for (int i = 0; i < lines.length; i++) {
-            int ly = ey + i * lh;
-            gc.setForeground(col(mix(fg, bg, 0.5)));
-            gc.drawText(Integer.toString(i + 1), ex - 8 - gc.textExtent("0").x, ly, true);
-            int x = ex + 14;
-            for (Seg s : lines[i]) {
-                int w = s.text().isEmpty() ? 0 : gc.textExtent(s.text()).x;
-                if (s.kind() == 3) {
-                    int idx = aliasIdx++;
-                    if (selecting && idx < sel) {
-                        gc.setBackground(col(mix(accent, bg, 0.4)));
-                        gc.fillRectangle(x, ly - 1, Math.max(w, 7), lh - 2);
-                        if (idx == sel - 1) {
-                            focusX = x + 4;
-                            focusY = ly + lh / 2;
-                            hasFocus = true;
-                        }
-                    }
-                    if (!selecting && t < t3 && caretOn) {
-                        gc.setForeground(col(fg));
-                        gc.drawLine(x + w + 1, ly, x + w + 1, ly + lh - 3);
-                    }
+        int cy = ey + 5 * lh + 8;
+        int bx = px + RW + 1, by = py + 2, bw = pw - RW - 2, bh = cy - by + 1;
+        String ck = started + "," + typed + "," + ghost + "," + after1 + "," + (selecting ? sel : 0) + "," + ord + "," + bw + "," + bh;
+        final int ftyped = typed, fsel = selecting ? sel : 0, ford = ord;
+        final boolean fghost = ghost, fstarted = started;
+        if (!CACHE) {
+            aliasCarets.clear();
+            typeCaret = null;
+            codeHas = false;
+            drawCode(gc, ex, ey, bx, bw, lh, fstarted, ftyped, fghost, fsel, ford, accent);
+        } else {
+            if (codeImg == null || !ck.equals(codeKey)) {
+                if (codeImg != null) {
+                    codeImg.dispose();
                 }
-                if (s.kind() == 2) {
-                    focusX = x + w;
-                    focusY = ly + lh / 2;
-                    hasFocus = true;
-                }
-                gc.setForeground(col(s.kind() == 1 ? accent : s.kind() == 2 ? mix(fg, bg, 0.38) : fg));
-                gc.drawText(s.text(), x, ly, true);
-                x += w;
+                codeKey = ck;
+                aliasCarets.clear();
+                typeCaret = null;
+                codeHas = false;
+                codeImg = image(gc, bw, bh, (g, iw, ih) -> {
+                    aliasCarets.clear();
+                    typeCaret = null;
+                    codeHas = false;
+                    drawCode(g, ex - bx, ey - by, 0, iw, lh, fstarted, ftyped, fghost, fsel, ford, accent);
+                });
             }
-            if (i == 1 && t >= t1 && typed < 4 && caretOn) {
-                gc.setForeground(col(fg));
-                gc.drawLine(x + 1, ly, x + 1, ly + lh - 3);
-                focusX = x;
-                focusY = ly + lh / 2;
-                hasFocus = true;
+            gc.drawImage(codeImg, bx, by);
+        }
+        boolean caretOn = (t * 1.6) % 1.0 < 0.6;
+        int cox = CACHE ? bx : 0, coy = CACHE ? by : 0;
+        if (caretOn) {
+            gc.setForeground(col(fg));
+            if (!selecting && t < t3) {
+                for (int[] c : aliasCarets) {
+                    gc.drawLine(cox + c[0], coy + c[1], cox + c[0], coy + c[1] + lh - 3);
+                }
+            }
+            if (typeCaret != null && typed < 4) {
+                gc.drawLine(cox + typeCaret[0], coy + typeCaret[1], cox + typeCaret[0], coy + typeCaret[1] + lh - 3);
             }
         }
+        if (codeHas && t < t3) {
+            focusX = (CACHE ? bx : 0) + codeFx;
+            focusY = (CACHE ? by : 0) + codeFy;
+            hasFocus = true;
+        }
+
         // key cues (top right of the editor)
         gc.setFont(small);
         int kx = px + pw - 16;
@@ -564,37 +684,47 @@ final class WelcomeDialog {
             if (sel >= 2) {
                 String cnt = Math.min(sel, 4) + " selected";
                 gc.setForeground(col(muted));
-                gc.drawText(cnt, kx - gc.textExtent(cnt).x, ey + 3, true);
+                text(gc, cnt, kx - tw(gc, cnt), ey + 3);
             }
         }
 
         // result strip
-        int cy = ey + 5 * lh + 8;
-        gc.setForeground(col(line));
-        gc.drawLine(px + rw + 1, cy, px + pw - 1, cy);
         int tabY = cy + 8;
         gc.setFont(small);
-        int[] tx = new int[3], tw = new int[3];
+        int[] tx = new int[3], tws = new int[3];
         int x = ex;
         for (int i = 0; i < 3; i++) {
-            tw[i] = gc.textExtent(TABS[i]).x;
+            tws[i] = tw(gc, TABS[i]);
             tx[i] = x;
-            x += tw[i] + 22;
+            x += tws[i] + 22;
         }
         double pos = t < t3 + 0.1 ? 0 : (t < t4 + 0.1 ? inOut((t - t3 - 0.1) / 0.35) : 1 + inOut((t - t4 - 0.1) / 0.35));
         int near = (int) Math.round(pos);
         for (int i = 0; i < 3; i++) {
             gc.setForeground(col(i == near ? fg : muted));
-            gc.drawText(TABS[i], tx[i], tabY, true);
+            text(gc, TABS[i], tx[i], tabY);
         }
         int i0 = (int) Math.floor(pos), i1 = Math.min(2, i0 + 1);
         double f = pos - i0;
-        int ux = (int) (tx[i0] + (tx[i1] - tx[i0]) * f), uw = (int) (tw[i0] + (tw[i1] - tw[i0]) * f);
+        int ux = (int) (tx[i0] + (tx[i1] - tx[i0]) * f), uw = (int) (tws[i0] + (tws[i1] - tws[i0]) * f);
         gc.setBackground(col(accent));
         gc.fillRectangle(ux, tabY + 18, uw, 2);
         int ry = tabY + 30;
         if (t < t3 + 0.1) {
-            drawGrid(gc, ex, ry, muted);
+            if (CACHE) {
+                if (gridImg == null) {
+                    gridImg = image(gc, 300, 5 * 19 + 2, (g, iw, ih) -> {
+                        g.setAntialias(SWT.ON);
+                        g.setTextAntialias(SWT.ON);
+                        g.setBackground(col(panelFill()));
+                        g.fillRectangle(0, 0, iw, ih);
+                        drawGrid(g, 0, 0, muted);
+                    });
+                }
+                gc.drawImage(gridImg, ex, ry);
+            } else {
+                drawGrid(gc, ex, ry, muted);
+            }
         } else if (t < t4 + 0.1) {
             drawProfile(gc, t - t3, ex, ry, muted, accent);
         } else {
@@ -602,15 +732,83 @@ final class WelcomeDialog {
         }
     }
 
+    /**
+     * The five editor lines, selection boxes and the divider. Coordinates: (ex, ey) is the text origin, x0 the left edge of the surface. Carets are recorded, not drawn, so blinking costs nothing.
+     */
+    private void drawCode(GC gc, int ex, int ey, int x0, int w, int lh, boolean started, int typed, boolean ghost,
+        int sel, int ord, int accent) {
+        gc.setAntialias(SWT.ON);
+        gc.setTextAntialias(SWT.ON);
+        if (CACHE) {
+            gc.setBackground(col(panelFill()));
+            gc.fillRectangle(0, 0, w, ey + 5 * lh + 9);
+            drawBand(gc, 0, 0, w);
+        }
+        gc.setFont(mono);
+        String alias = ord == 0 ? "o" : "ord".substring(0, ord);
+        boolean selecting = ord == 0;
+        Seg[][] lines = {
+            {new Seg("SELECT", 1), new Seg(" c.name,", 0)},
+            !started ? new Seg[] {} : (typed < 4 ? new Seg[] {new Seg("       " + "SUM(".substring(0, typed), 0)}
+                : new Seg[] {new Seg("       SUM(", 0), new Seg(alias, ghost ? 2 : 3), new Seg(".total) AS revenue", ghost ? 2 : 0)}),
+            {new Seg("FROM", 1), new Seg(" customers c", 0)},
+            {new Seg("JOIN", 1), new Seg(" orders ", 0), new Seg(alias, 3), new Seg(" ON ", 0), new Seg(alias, 3), new Seg(".customer_id = c.id", 0)},
+            {new Seg("WHERE", 1), new Seg(" ", 0), new Seg(alias, 3), new Seg(".status = 'paid'", 0)},
+        };
+        int aliasIdx = 0;
+        for (int i = 0; i < lines.length; i++) {
+            int ly = ey + i * lh;
+            gc.setForeground(col(mix(fg, bg, 0.5)));
+            text(gc, Integer.toString(i + 1), ex - 8 - tw(gc, "0"), ly);
+            int x = ex + 14;
+            for (Seg s : lines[i]) {
+                int sw = s.text().isEmpty() ? 0 : tw(gc, s.text());
+                if (s.kind() == 3) {
+                    int idx = aliasIdx++;
+                    if (selecting && idx < sel) {
+                        gc.setBackground(col(mix(accent, bg, 0.4)));
+                        gc.fillRectangle(x, ly - 1, Math.max(sw, 7), lh - 2);
+                        if (idx == sel - 1) {
+                            codeFx = x + 4;
+                            codeFy = ly + lh / 2;
+                            codeHas = true;
+                        }
+                    }
+                    if (!selecting) {
+                        aliasCarets.add(new int[] {x + sw + 1, ly});
+                    }
+                }
+                if (s.kind() == 2) {
+                    codeFx = x + sw;
+                    codeFy = ly + lh / 2;
+                    codeHas = true;
+                }
+                gc.setForeground(col(s.kind() == 1 ? accent : s.kind() == 2 ? mix(fg, bg, 0.38) : fg));
+                if (!s.text().isEmpty()) {
+                    text(gc, s.text(), x, ly);
+                }
+                x += sw;
+            }
+            if (i == 1 && started && typed < 4) {
+                typeCaret = new int[] {x + 1, ly};
+                codeFx = x;
+                codeFy = ly + lh / 2;
+                codeHas = true;
+            }
+        }
+        gc.setForeground(col(mix(fg, bg, 0.16)));
+        int dy = ey + 5 * lh + 8;
+        gc.drawLine(x0, dy, x0 + w, dy);
+    }
+
     private int keycap(GC gc, String s, int right, int y) {
-        Point e = gc.textExtent(s);
-        int w = e.x + 14;
+        int w = tw(gc, s) + 14;
         gc.setBackground(col(mix(fg, bg, 0.08)));
         gc.fillRoundRectangle(right - w, y, w, 22, 5, 5);
         gc.setForeground(col(mix(fg, bg, 0.35)));
         gc.drawRoundRectangle(right - w, y, w - 1, 21, 5, 5);
         gc.setForeground(col(fg));
-        gc.drawText(s, right - w + 7, y + 4, true);
+        text(gc, s, right - w + 7, y + 4);
         return right - w - 10;
     }
 
@@ -619,9 +817,8 @@ final class WelcomeDialog {
         String[][] rows = {{"name", "revenue"}, {"Aster Freight", "18,420.50"}, {"Birch & Co", "12,806.00"}, {"Calder Foods", "9,114.25"}, {"Dunmore Labs", "7,650.00"}};
         for (int i = 0; i < rows.length; i++) {
             gc.setForeground(col(i == 0 ? muted : fg));
-            gc.drawText(rows[i][0], x, y + i * 19, true);
-            Point p = gc.textExtent(rows[i][1]);
-            gc.drawText(rows[i][1], x + 250 - p.x, y + i * 19, true);
+            text(gc, rows[i][0], x, y + i * 19);
+            text(gc, rows[i][1], x + 250 - tw(gc, rows[i][1]), y + i * 19);
         }
     }
 
@@ -629,9 +826,9 @@ final class WelcomeDialog {
         gc.setFont(small);
         int rows = (int) (18204 * out(t / 1.0));
         gc.setForeground(col(fg));
-        gc.drawText("revenue", x, y - 2, true);
+        text(gc, "revenue", x, y - 2);
         gc.setForeground(col(muted));
-        gc.drawText("number  ·  " + String.format("%,d", rows) + " rows", x + 62, y - 2, true);
+        text(gc, "number  ·  " + String.format("%,d", rows) + " rows", x + 62, y - 2);
         int base = y + 112;
         for (int i = 0; i < BARS.length; i++) {
             double p = out((t - 0.2 - i * 0.06) / 0.45);
@@ -646,7 +843,7 @@ final class WelcomeDialog {
         gc.drawLine(x - 4, base, x + BARS.length * 19, base);
         if (t > 1.4) {
             gc.setForeground(col(fg));
-            gc.drawText("min 4.20    median 61.50    max 1,204.00    null 0.8%", x, base + 8, true);
+            text(gc, "min 4.20    median 61.50    max 1,204.00    null 0.8%", x, base + 8);
         }
     }
 
@@ -683,16 +880,16 @@ final class WelcomeDialog {
                 gc.fillPolygon(open ? new int[] {rx, cyy - 2, rx + 7, cyy - 2, rx + 3, cyy + 3} : new int[] {rx + 1, cyy - 4, rx + 1, cyy + 4, rx + 6, cyy});
             }
             gc.setForeground(col(fg));
-            gc.drawText((String) rows[i][1], rx + 12, ry, true);
+            text(gc, (String) rows[i][1], rx + 12, ry);
             gc.setForeground(col(muted));
-            gc.drawText(val, rx + 12 + gc.textExtent((String) rows[i][1]).x + 10, ry, true);
+            text(gc, val, rx + 12 + tw(gc, (String) rows[i][1]) + 10, ry);
             gc.setAlpha(255);
         }
         if (t > 1.9) {
             gc.setFont(small);
             String done = t > 2.3 ? "Copied" : "Copy path";
             String chip = "$.items[0].sku";
-            int cw = gc.textExtent(chip).x + gc.textExtent("Copy path").x + 40;
+            int cw = tw(gc, chip) + tw(gc, "Copy path") + 40;
             int cx = Math.min(x + 110, maxRight - cw - 12), cy = y + 5 * lh - 2;
             gc.setAlpha((int) (255 * out((t - 1.9) / 0.25)));
             gc.setBackground(col(mix(fg, bg, 0.1)));
@@ -700,9 +897,9 @@ final class WelcomeDialog {
             gc.setForeground(col(mix(fg, bg, 0.35)));
             gc.drawRoundRectangle(cx, cy, cw - 1, 23, 6, 6);
             gc.setForeground(col(fg));
-            gc.drawText(chip, cx + 10, cy + 5, true);
+            text(gc, chip, cx + 10, cy + 5);
             gc.setForeground(col(accent));
-            gc.drawText(done, cx + 22 + gc.textExtent(chip).x, cy + 5, true);
+            text(gc, done, cx + 22 + tw(gc, chip), cy + 5);
             gc.setAlpha(255);
         }
     }
