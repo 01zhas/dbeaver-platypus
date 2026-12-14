@@ -17,6 +17,15 @@ L=$(ls "$DBEAVER_DIR"/plugins/org.eclipse.equinox.launcher_*.jar | head -1)
 java -jar "$L" -nosplash -consoleLog -data "$PWD/build/ws" -application org.eclipse.equinox.p2.publisher.FeaturesAndBundlesPublisher \
   -metadataRepository "file:$PWD/build/p2" -artifactRepository "file:$PWD/build/p2" -source "$PWD/build/p2src" \
   -compress -publishArtifacts >build/publisher.log 2>&1 || { tail -30 build/publisher.log; exit 1; }
+cat > build/category.xml <<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<site>
+  <feature id="dev.platypus.feature" version="$VER.$Q"><category name="platypus"/></feature>
+  <category-def name="platypus" label="Platypus: the 01zhas plug-in suite"/>
+</site>
+XML
+java -jar "$L" -nosplash -consoleLog -data "$PWD/build/ws" -application org.eclipse.equinox.p2.publisher.CategoryPublisher \
+  -metadataRepository "file:$PWD/build/p2" -categoryDefinition "file:$PWD/build/category.xml" -categoryQualifier >>build/publisher.log 2>&1 || { tail -30 build/publisher.log; exit 1; }
 echo "$VER.$Q" > build/version.txt
 (cd build/p2 && zip -qr "../platypus-$VER.$Q.zip" .)
 ls build/p2 build/*.zip

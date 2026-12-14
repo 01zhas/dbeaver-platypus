@@ -21,6 +21,12 @@ L=$(ls "$DBEAVER_DIR"/plugins/org.eclipse.equinox.launcher_*.jar | head -1)
 java -jar "$L" -nosplash -consoleLog -data "$PWD/build/portable/ws" -application org.eclipse.equinox.p2.publisher.FeaturesAndBundlesPublisher \
   -metadataRepository "file:$PWD/build/portable/p2" -artifactRepository "file:$PWD/build/portable/p2" -source "$PWD/build/portable/src" \
   -compress -publishArtifacts >build/portable/publisher.log 2>&1 || { tail -30 build/portable/publisher.log; exit 1; }
+# Category "Platypus" holding every feature, so the Install dialog's "Group items by category" lists them (no category = "There are no categorized items").
+{ echo '<?xml version="1.0" encoding="UTF-8"?>'; echo '<site>'
+  for f in build/portable/src/features/*.jar; do n=$(basename "$f" .jar); echo "  <feature id=\"${n%%_*}\" version=\"${n#*_}\"><category name=\"platypus\"/></feature>"; done
+  echo '  <category-def name="platypus" label="Platypus: the 01zhas plug-in suite"/>'; echo '</site>'; } > build/portable/category.xml
+java -jar "$L" -nosplash -consoleLog -data "$PWD/build/portable/ws" -application org.eclipse.equinox.p2.publisher.CategoryPublisher \
+  -metadataRepository "file:$PWD/build/portable/p2" -categoryDefinition "file:$PWD/build/portable/category.xml" -categoryQualifier >>build/portable/publisher.log 2>&1 || { tail -30 build/portable/publisher.log; exit 1; }
 cp LICENSE build/portable/p2/LICENSE.txt; cp docs/PORTABLE.txt build/portable/p2/README-PORTABLE.txt
 Z="$PWD/build/platypus-$VER.$Q-portable.zip"; rm -f "$Z"
 (cd build/portable/p2 && zip -qr "$Z" .); echo "$VER.$Q" > build/portable/version.txt
