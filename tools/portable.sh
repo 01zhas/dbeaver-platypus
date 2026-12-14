@@ -13,7 +13,7 @@ python3 tools/portable.py build/portable/src "$@" >build/portable/collected.txt
 bash tools/bundle.sh build/portable/src "$Q"
 sed "s/\.qualifier/.$Q/" feature/feature.xml > build/portable/feat/feature.xml
 # Same feature as the online one, plus every plug-in of the suite whose update site does not exist yet.
-for f in dev.multicaret.feature dev.jsontools.feature; do
+for f in dev.multicaret.feature dev.jsontools.feature dev.searcheverywhere.feature; do
   grep -q "$f" build/portable/feat/feature.xml || sed -i "s|</requires>|   <import feature=\"$f\"/>\n   </requires>|" build/portable/feat/feature.xml
 done
 jar --create --file "build/portable/src/features/dev.platypus.feature_$VER.$Q.jar" -C build/portable/feat feature.xml

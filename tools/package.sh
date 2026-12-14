@@ -8,9 +8,9 @@ VER=$(sed -n 's/.*version="\([0-9.]*\)\.qualifier".*/\1/p' feature/feature.xml |
 rm -rf build; mkdir -p build/p2src/features build/p2src/plugins build/feat build/p2
 bash tools/bundle.sh build/p2src "$Q"
 sed "s/\.qualifier/.$Q/" feature/feature.xml > build/feat/feature.xml
-# Pre-release check of Multi-Caret and JSON Tools before they have update sites: WITH_NEW=1 adds them to the feature.
+# Pre-release check of Multi-Caret, JSON Tools and Search Everywhere before they have update sites: WITH_NEW=1 adds them to the feature.
 if [ "${WITH_NEW:-}" = 1 ]; then
-  sed -i 's|</requires>|   <import feature="dev.multicaret.feature"/>\n      <import feature="dev.jsontools.feature"/>\n   </requires>|' build/feat/feature.xml
+  sed -i 's|</requires>|   <import feature="dev.multicaret.feature"/>\n      <import feature="dev.jsontools.feature"/>\n      <import feature="dev.searcheverywhere.feature"/>\n   </requires>|' build/feat/feature.xml
 fi
 jar --create --file "build/p2src/features/dev.platypus.feature_$VER.$Q.jar" -C build/feat feature.xml
 L=$(ls "$DBEAVER_DIR"/plugins/org.eclipse.equinox.launcher_*.jar | head -1)
