@@ -1,0 +1,50 @@
+name: CI
+
+# Builds the Platypus p2 repository against the pinned DBeaver CE and composes the update site layout.
+# Read-only: publishes nothing. The install smoke test (tools/smoke.sh) needs the live plug-in sites, so it runs manually.
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: Also run tools/smoke.sh (installs from the live plug-in update sites)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/dbeaver-runtime
+      - name: Package
+        run: bash tools/package.sh
+      - name: Compose the update site layout
+        run: python3 tools/site.py build/site build/p2 "$(cat build/version.txt)"
+      - name: Install smoke (manual)
+        if: inputs.smoke
+        run: bash tools/smoke.sh stable
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: platypus-p2
+          path: build/platypus-*.zip
+          if-no-files-found: error
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-logs
+          path: build/publisher.log
+          if-no-files-found: warn
