@@ -10,6 +10,7 @@ import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkbenchPreferencePage;
@@ -37,44 +38,66 @@ public final class PlatypusPreferences extends PreferencePage implements IWorkbe
     public void init(IWorkbench workbench) {
     }
 
+    private static final int INDENT = 24, GAP = 8;
+
+    private static Button check(Composite c, String text, boolean on) {
+        Button b = new Button(c, SWT.CHECK);
+        b.setText(text);
+        b.setSelection(on);
+        b.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+        return b;
+    }
+
+    private static Label wrap(Composite c, String text, int indent) {
+        Label l = new Label(c, SWT.WRAP);
+        l.setText(text);
+        GridData d = new GridData(SWT.FILL, SWT.TOP, true, false);
+        d.horizontalIndent = indent;
+        d.widthHint = 200; // wrap to the page width instead of widening it
+        l.setLayoutData(d);
+        return l;
+    }
+
     @Override
     protected Control createContents(Composite parent) {
         Composite c = new Composite(parent, SWT.NONE);
-        c.setLayout(new GridLayout(2, false));
-        Label intro = new Label(c, SWT.WRAP);
-        intro.setText("Plug-ins of the Platypus suite. \"Enabled\" applies at once; reopen the JSON Tree panel after changing it.");
-        intro.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1));
-        welcome = new Button(c, SWT.CHECK);
-        welcome.setText("Show the welcome window at startup");
-        welcome.setSelection(Prefs.get(Prefs.WELCOME, true));
-        welcome.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1));
-        animate = new Button(c, SWT.CHECK);
-        animate.setText("Animate the welcome window");
-        animate.setSelection(Prefs.get(Prefs.ANIMATE, true));
-        animate.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1));
-        status = new Button(c, SWT.CHECK);
-        status.setText("Show Platypus in the status bar (applies after restart)");
-        status.setSelection(Prefs.get(Prefs.STATUS, true));
-        status.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1));
-        Button open = new Button(c, SWT.PUSH);
-        open.setText("Open Welcome window");
+        GridLayout cl = new GridLayout(1, false);
+        cl.marginWidth = 0;
+        cl.marginHeight = 0;
+        cl.verticalSpacing = GAP;
+        c.setLayout(cl);
+        wrap(c, "Plug-ins of the Platypus suite. Changes to \"Enabled\" apply at once; reopen the JSON Tree panel after changing it.", 0);
+
+        Group start = new Group(c, SWT.NONE);
+        start.setText("Startup");
+        start.setLayout(new GridLayout(1, false));
+        start.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+        welcome = check(start, "Show the welcome window at startup", Prefs.get(Prefs.WELCOME, true));
+        animate = check(start, "Animate the welcome window", Prefs.get(Prefs.ANIMATE, true));
+        status = check(start, "Show Platypus in the status bar (applies after restart)", Prefs.get(Prefs.STATUS, true));
+        Button open = new Button(start, SWT.PUSH);
+        open.setText("Open Welcome Window");
         open.addListener(SWT.Selection, e -> WelcomeDialog.show(getShell()));
-        open.setLayoutData(new GridData(SWT.LEFT, SWT.TOP, false, false, 2, 1));
+        open.setLayoutData(new GridData(SWT.LEFT, SWT.TOP, false, false));
+
+        Group suite = new Group(c, SWT.NONE);
+        suite.setText("Suite plug-ins");
+        GridLayout sl = new GridLayout(1, false);
+        sl.verticalSpacing = GAP;
+        suite.setLayout(sl);
+        suite.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
         for (int i = 0; i < SUITE.length; i++) {
             String[] s = SUITE[i];
             Bundle b = Platform.getBundle(s[0]);
             String state = b == null ? "not installed" : "installed " + b.getVersion();
+            String title = s[1] + "  (" + state + ")";
             if (s[2].isEmpty()) {
-                Label l = new Label(c, SWT.NONE);
-                l.setText("●");
+                wrap(suite, title, 0);
             } else {
-                boxes[i] = new Button(c, SWT.CHECK);
-                boxes[i].setText("Enabled");
+                boxes[i] = check(suite, title, InstanceScope.INSTANCE.getNode(s[0]).getBoolean("enabled", true));
                 boxes[i].setEnabled(b != null);
-                boxes[i].setSelection(InstanceScope.INSTANCE.getNode(s[0]).getBoolean("enabled", true));
             }
-            Label name = new Label(c, SWT.WRAP);
-            name.setText(s[1] + "   (" + state + ")\n" + s[3]);
+            wrap(suite, s[3], INDENT);
         }
         return c;
     }
