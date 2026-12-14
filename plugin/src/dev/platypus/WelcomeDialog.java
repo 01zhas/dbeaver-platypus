@@ -24,19 +24,21 @@ import org.eclipse.swt.widgets.Shell;
 import org.eclipse.ui.dialogs.PreferencesUtil;
 
 /**
- * The Platypus welcome window. Left: the plug-ins as a plain list. Right: one scripted take of a SQL editor, with the
- * mascot resting on its top edge (the water line) and turning its bill toward whatever happens: ghost text is accepted,
- * four carets rename an alias, the profiler fills in, a JSON path is copied. The list marker follows the take. Colours come
- * from the platform theme (light and dark), the code uses the user's editor font. The take is skippable (button, Esc,
- * click), and with motion off (Preferences > Platypus, or the system's reduce-motion setting) only the final frame is drawn.
+ * The Platypus welcome window. Left: the plug-ins as a plain list. Right: a scripted SQL editor that demonstrates them
+ * one by one, in list order: ghost text is accepted, four carets rename an alias, the profiler fills in, a JSON path is
+ * copied, the tab rail filters and pins, a result is exported to Excel. The tour plays once; clicking a plug-in plays
+ * only its demo and holds the last frame (its settings are one more click, on the selected row). Colours come from the
+ * platform theme (light and dark), the code uses the user's editor font. Skippable (button, Esc, click), and with motion
+ * off (Preferences > Platypus, or the system's reduce-motion setting) only the last frame is drawn.
  */
 final class WelcomeDialog {
     private static Shell open;
 
     // timeline (seconds)
-    private static final double INTRO = 0.6, BEAT = 2.4, END = INTRO + 4 * BEAT;
+    private static final double INTRO = 0.3, BEAT = 2.4, END = INTRO + 6 * BEAT;   // six beats, one per plug-in, in list order
     private static final String[] TABS = {"Grid", "Data Profiler", "JSON Tree"};
     private static final int[] BARS = {3, 8, 16, 26, 34, 31, 24, 17, 11, 7, 5, 3, 2, 1};
+    private static final int PANEL_Y = 28;
     private static final int LEFT = 28, LCOL = 285, ROW = 58, ROWS_Y = 128;
 
     private final Shell shell;
@@ -44,7 +46,6 @@ final class WelcomeDialog {
     private final Button skip, newsButton;
     private final Font title, bold, body, small, mono;
     private final Map<Integer, Color> colors = new HashMap<>();
-    private final Mascot mascot;
     private final boolean dark;
     private final int bg, fg;
     private boolean animate;
@@ -52,8 +53,9 @@ final class WelcomeDialog {
     private long startNs, lastNs;
     private double freeze = -1;
     private int hover = -1, lastBeat = -2;
-    private float headAngle = 6, focusX, focusY;
-    private boolean hasFocus;
+    private int selected = -1;                // -1: the whole tour; otherwise the plug-in whose demo is shown
+    private double segFrom, segTo;
+    private int settingsX = -1;
     private long paintNs, paints;
     private Image leftImg, chromeImg, codeImg, gridImg;
     private String leftKey = "", chromeKey = "", codeKey = "";
@@ -87,14 +89,12 @@ final class WelcomeDialog {
             f.setHeight(10);
         }
         mono = new Font(d, md);
-        mascot = new Mascot(d);
         shell.addListener(SWT.Dispose, e -> {
             title.dispose();
             bold.dispose();
             body.dispose();
             small.dispose();
             mono.dispose();
-            mascot.dispose();
             for (Image im : new Image[] {leftImg, chromeImg, codeImg, gridImg}) {
                 if (im != null) {
                     im.dispose();
@@ -106,7 +106,7 @@ final class WelcomeDialog {
         canvas = new Canvas(shell, SWT.DOUBLE_BUFFERED | SWT.NO_BACKGROUND);
         GridData g = new GridData(SWT.FILL, SWT.FILL, true, true);
         g.widthHint = 900;
-        g.heightHint = 520;
+        g.heightHint = 470;
         canvas.setLayoutData(g);
         canvas.addListener(SWT.Paint, e -> paint(e.gc));
         canvas.addListener(SWT.Resize, e -> canvas.redraw());
@@ -124,10 +124,22 @@ final class WelcomeDialog {
         });
         canvas.addListener(SWT.MouseUp, e -> {
             int h = rowAt(e.x, e.y);
-            if (h >= 0) {
-                PreferencesUtil.createPreferenceDialogOn(shell, Suite.ITEMS[h].page() != null ? Suite.ITEMS[h].page() : "dev.platypus.preferences", null, null).open();
+            canvas.setFocus();
+            if (Boolean.getBoolean("platypus.debug")) {
+                System.out.println("platypus click x=" + e.x + " y=" + e.y + " row=" + h + " selected=" + selected + " settingsX=" + settingsX);
+            }
+            if (h >= 0 && h == selected && settingsX >= 0 && e.x >= settingsX && e.y < ROWS_Y + h * ROW + 18) {
+                openSettings(h);
+            } else if (h >= 0) {
+                play(h);   // show what this plug-in does; settings are one click further, on the selected row
             } else if (!finished && e.x > stageX()) {
                 finish();
+            }
+        });
+        canvas.addListener(SWT.KeyDown, e -> {
+            if (e.keyCode == SWT.ARROW_DOWN || e.keyCode == SWT.ARROW_UP) {
+                int n = Suite.ITEMS.length, cur = selected < 0 ? (e.keyCode == SWT.ARROW_DOWN ? -1 : 0) : selected;
+                play((cur + (e.keyCode == SWT.ARROW_DOWN ? 1 : n - 1)) % n);
             }
         });
         canvas.getAccessible().addAccessibleListener(new AccessibleAdapter() {
@@ -165,7 +177,7 @@ final class WelcomeDialog {
         close.addListener(SWT.Selection, e -> shell.close());
         skip.addListener(SWT.Selection, e -> {
             if (finished) {
-                play();
+                play(selected);
             } else {
                 finish();
             }
@@ -181,7 +193,7 @@ final class WelcomeDialog {
                 }
             }
         });
-        shell.setMinimumSize(840, 540);
+        shell.setMinimumSize(840, 520);
         shell.pack();
         Rectangle pb = parent.getBounds(), sb = shell.getBounds();
         shell.setLocation(pb.x + (pb.width - sb.width) / 2, pb.y + (pb.height - sb.height) / 3);
@@ -193,25 +205,41 @@ final class WelcomeDialog {
         // give the motion probe a moment (it runs off the UI thread) before deciding
         d.timerExec(150, () -> {
             if (!shell.isDisposed()) {
-                play();
+                play(-1);
             }
         });
     }
 
     // ---- playback ----
 
-    private void play() {
+    private static double segStart(int i) {
+        return INTRO + i * BEAT;
+    }
+
+    private void openSettings(int i) {
+        PreferencesUtil.createPreferenceDialogOn(shell, Suite.ITEMS[i].page() != null ? Suite.ITEMS[i].page() : "dev.platypus.preferences", null, null).open();
+    }
+
+    /** Plays the whole tour (sel = -1) or only the demo of plug-in number sel, then holds its last frame. */
+    private void play(int sel) {
+        selected = sel;
+        segFrom = sel < 0 ? 0 : segStart(sel);
+        segTo = sel < 0 ? END : segStart(sel + 1);
         animate = !Motion.off() && freeze < 0;
         finished = !animate;
         skip.setText(animate ? "Skip" : "Replay");
         skip.getParent().layout();
         startNs = lastNs = System.nanoTime();
-        headAngle = 6;
         lastBeat = -2;
         canvas.redraw();
         if (animate) {
             frame();
         }
+    }
+
+    /** Time shown when nothing is running: the end of the selected demo, or the end of the tour. */
+    private double holdTime() {
+        return (selected < 0 ? END : segTo) - 0.001;
     }
 
     private void finish() {
@@ -235,14 +263,14 @@ final class WelcomeDialog {
             d.timerExec(300, this::frame);
             return;
         }
-        double t = (System.nanoTime() - startNs) / 1e9;
-        if (t >= END) {
+        double t = segFrom + (System.nanoTime() - startNs) / 1e9;
+        if (t >= segTo) {
             finish();
             return;
         }
         Rectangle a = canvas.getClientArea();
         canvas.redraw(stageX() - 20, 0, a.width, a.height, false);
-        int b = beat(t);
+        int b = activeRow(t);
         if (b != lastBeat) {
             lastBeat = b;
             canvas.redraw(LEFT - 14, ROWS_Y - 8, LCOL + 22, ROW * Suite.ITEMS.length + 16, false);
@@ -257,6 +285,11 @@ final class WelcomeDialog {
 
     private static int beat(double t) {
         return t < INTRO || t >= END ? -1 : (int) ((t - INTRO) / BEAT);
+    }
+
+    /** The list row that is marked: the selected plug-in, or the one the tour is on. */
+    private int activeRow(double t) {
+        return selected >= 0 ? selected : (finished ? -1 : beat(t));
     }
 
     // ---- helpers ----
@@ -360,9 +393,7 @@ final class WelcomeDialog {
     private void paint(GC gc) {
         long t0 = System.nanoTime();
         Rectangle a = canvas.getClientArea();
-        double t = freeze >= 0 ? freeze : (finished || !animate ? END + 1 : Math.min(END, (t0 - startNs) / 1e9));
-        double dt = Math.min(0.1, (t0 - lastNs) / 1e9);
-        lastNs = t0;
+        double t = freeze >= 0 ? freeze : (finished || !animate ? holdTime() : Math.min(segTo, segFrom + (t0 - startNs) / 1e9));
         gc.setAntialias(SWT.ON);
         gc.setTextAntialias(SWT.ON);
         gc.setBackground(col(bg));
@@ -371,63 +402,27 @@ final class WelcomeDialog {
         int accent = dark ? 0xD6A06A : 0x8A5A2E;
 
         paintLeft(gc, t, muted, a);
-        int sx = stageX(), px = sx, wy = 126, pw = a.width - 28 - sx, py = wy, ph = a.height - 24 - wy;
+        int px = stageX(), py = PANEL_Y, pw = a.width - 28 - px, ph = a.height - 24 - py;
         if (pw < 300 || ph < 240) {
             return;
         }
-
-        // mascot, resting on the edge; head follows the focus point
-        float ms = (float) Math.max(0.9, Math.min(1.6, (pw - 24) / 330.0));
-        float ox = px + 184 * ms + 12 - (float) ((1 - out(t / 0.6)) * 220), oy = wy;
-        float pvx = ox + Mascot.PIVOT_X * ms, pvy = oy + Mascot.PIVOT_Y * ms;
-        double want = 4;
-        if (hasFocus && t >= INTRO + 0.4 && t < END - 0.2) {
-            want = 1.3 * (Math.toDegrees(Math.atan2(focusY - pvy, focusX - pvx)) - 8);
-            want = Math.max(-4, Math.min(28, want));
-        }
-        // dip when the suggestion is accepted
-        double acc = INTRO + 1.9;
-        if (t >= acc && t < acc + 0.4) {
-            want += 14 * Math.sin(Math.PI * (t - acc) / 0.4);
-        }
-        headAngle = freeze >= 0 ? (float) want : headAngle + (float) ((want - headAngle) * (1 - Math.exp(-dt * 9)));
-        Mascot.Ink ink = new Mascot.Ink(col(dark ? 0xB98652 : 0x8A5A2E), col(dark ? 0x8F6339 : 0x6B4423), col(dark ? 0xC99A66 : 0xA06F40),
-            col(dark ? 0x3A352F : 0x45403B), col(dark ? 0x8E8780 : 0x8A837B), col(dark ? 0x15130F : 0x1D1A18));
-        // the mascot goes first: the panel is drawn over it, so a bill that turns down dips into the water
-        mascot.draw(gc, shell.getDisplay(), ox, oy, ms, headAngle, ink);
         drawStage(gc, t, px, py, pw, ph, muted, line, accent);
-        drawRipples(gc, t, ox, oy, ms);
+        long ns = System.nanoTime() - t0;
         if (SLOW_PAINT > 0) {
             try {
                 Thread.sleep(SLOW_PAINT);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
+            ns = System.nanoTime() - t0;
         }
-        long ns = System.nanoTime() - t0;
-        paintEma = paints < 3 ? ns : paintEma * 0.85 + ns * 0.15;
         paintNs += ns;
+        paintEma = paints < 3 ? ns : paintEma * 0.85 + ns * 0.15;
         maxNs = Math.max(maxNs, ns);
         if (ns > 16_600_000L) {
             slow++;
         }
         paints++;
-    }
-
-    private void drawRipples(GC gc, double t, float ox, float oy, float ms) {
-        double[] starts = {INTRO, INTRO + 0.95, INTRO + 1.9, INTRO + BEAT + 0.2, INTRO + 2 * BEAT, INTRO + 3 * BEAT};
-        float[] tip = Mascot.billTip(ox, oy, ms, headAngle);
-        gc.setForeground(col(dark ? 0xA39D96 : 0x7A736C));
-        for (double s : starts) {
-            double p = (t - s - 0.15) / 1.0;
-            if (p < 0 || p > 1) {
-                continue;
-            }
-            int rx = (int) (6 + 46 * out(p)), ry = (int) (2 + 7 * out(p));
-            gc.setAlpha((int) (200 * (1 - p)));
-            gc.drawArc((int) tip[0] - rx, (int) oy - ry, 2 * rx, 2 * ry, 0, 180);
-        }
-        gc.setAlpha(255);
     }
 
     /** The left column only changes when the beat, the hovered row or the news toggle changes: draw it once into an image. */
@@ -436,7 +431,7 @@ final class WelcomeDialog {
             drawLeft(gc, t, muted);
             return;
         }
-        String key = beat(t) + "|" + hover + "|" + news + "|" + a.height;
+        String key = activeRow(t) + "|" + selected + "|" + hover + "|" + news + "|" + a.height;
         if (leftImg == null || !key.equals(leftKey)) {
             if (leftImg != null) {
                 leftImg.dispose();
@@ -465,7 +460,7 @@ final class WelcomeDialog {
             text(gc, s, LEFT, y);
             y += gc.getFontMetrics().getHeight() + 1;
         }
-        int active = beat(t);
+        int active = activeRow(t);
         if (news) {
             y = ROWS_Y;
             for (String s : Suite.NEWS) {
@@ -493,6 +488,13 @@ final class WelcomeDialog {
             gc.setFont(bold);
             gc.setForeground(col(ins ? (active >= 0 && !on ? mix(fg, bg, 0.62) : fg) : muted));
             text(gc, it.name(), LEFT, ry);
+            if (on) {
+                gc.setFont(small);
+                gc.setForeground(col(accent));
+                String lbl = "Settings";
+                settingsX = LEFT + LCOL - tw(gc, lbl) - 4;
+                text(gc, lbl, settingsX, ry + 3);
+            }
             gc.setFont(small);
             gc.setForeground(col(on ? fg : muted));
             String desc = ins ? it.tagline() : "Not installed. " + it.tagline();
@@ -550,16 +552,7 @@ final class WelcomeDialog {
         return new Image(gc.getDevice(), d, w, h);
     }
 
-    private void drawBand(GC gc, int x, int y, int w) {
-        for (int i = 0; i < 14; i++) {
-            gc.setAlpha(46 - i * 3);
-            gc.setBackground(col(fg));
-            gc.fillRectangle(x, y + i, w, 1);
-        }
-        gc.setAlpha(255);
-    }
-
-    /** Everything on the panel that never moves: fill, border, water, tab rail, line numbers. */
+    /** Everything on the panel that never moves: fill, border, tab rail. */
     private void drawChrome(GC gc, int px, int py, int pw, int ph, int lh, int muted, int accent) {
         gc.setAntialias(SWT.ON);
         gc.setTextAntialias(SWT.ON);
@@ -567,10 +560,6 @@ final class WelcomeDialog {
         gc.fillRectangle(px, py, pw + 1, ph + 1);
         gc.setForeground(col(mix(fg, bg, 0.28)));
         gc.drawRectangle(px, py, pw, ph);
-        drawBand(gc, px + 1, py + 2, pw - 1);
-        gc.setForeground(col(mix(fg, bg, 0.45)));
-        gc.drawLine(px, py, px + pw, py);
-        gc.drawLine(px, py + 1, px + pw, py + 1);
         gc.setBackground(col(mix(fg, bg, dark ? 0.08 : 0.06)));
         gc.fillRectangle(px + 1, py + 2, RW, ph - 2);
         gc.setFont(small);
@@ -591,15 +580,6 @@ final class WelcomeDialog {
     }
 
     private void drawStage(GC gc, double t, int px, int py, int pw, int ph, int muted, int line, int accent) {
-        hasFocus = false;
-        double water = out((t - 0.05) / 0.5);
-        if (water < 1) {
-            gc.setBackground(col(panelFill()));
-            gc.fillRectangle(px, py, (int) (pw * water), ph);
-            gc.setForeground(col(line));
-            gc.drawLine(px, py, px + (int) (pw * water), py);
-            return;
-        }
         int lh = lineHeight(gc);
         if (CACHE) {
             String k = pw + "x" + ph + "x" + lh;
@@ -617,7 +597,7 @@ final class WelcomeDialog {
 
         // editor text: depends only on a handful of discrete states, so it is drawn into an image per state
         int ex = px + RW + 22, ey = py + 14;
-        double t1 = INTRO, t2 = INTRO + BEAT, t3 = INTRO + 2 * BEAT, t4 = INTRO + 3 * BEAT;
+        double t1 = INTRO, t2 = INTRO + BEAT, t3 = INTRO + 2 * BEAT, t4 = INTRO + 3 * BEAT, t5 = INTRO + 4 * BEAT, t6 = INTRO + 5 * BEAT;
         boolean started = t >= t1, after1 = t >= t1 + 1.9, ghost = t >= t1 + 0.95 && !after1;
         int typed = t < t1 + 0.1 ? 0 : (int) Math.min(4, (t - t1 - 0.1) / 0.16);
         if (t >= t1 + 0.95) {
@@ -667,10 +647,8 @@ final class WelcomeDialog {
                 gc.drawLine(cox + typeCaret[0], coy + typeCaret[1], cox + typeCaret[0], coy + typeCaret[1] + lh - 3);
             }
         }
-        if (codeHas && t < t3) {
-            focusX = (CACHE ? bx : 0) + codeFx;
-            focusY = (CACHE ? by : 0) + codeFy;
-            hasFocus = true;
+        if (t >= t5 && t < t6) {
+            drawRailSearch(gc, t - t5, px, py, ph, muted, accent);
         }
 
         // key cues (top right of the editor)
@@ -729,7 +707,86 @@ final class WelcomeDialog {
             drawProfile(gc, t - t3, ex, ry, muted, accent);
         } else {
             drawTree(gc, t - t4, ex, ry, px + pw, muted, accent);
+            if (t >= t6) {
+                drawExport(gc, t - t6, ex, ry + 158, Math.min(320, px + pw - ex - 24), muted, accent);
+            }
         }
+    }
+
+    /** Workspace Tabs: the rail filters as you type, then the match is pinned. */
+    private void drawRailSearch(GC gc, double tau, int px, int py, int ph, int muted, int accent) {
+        gc.setBackground(col(mix(fg, bg, dark ? 0.08 : 0.06)));
+        gc.fillRectangle(px + 1, py + 1, RW, ph - 1);
+        gc.setFont(small);
+        int bx = px + 8, by = py + 8, bw = RW - 16;
+        gc.setBackground(col(panelFill()));
+        gc.fillRoundRectangle(bx, by, bw, 22, 5, 5);
+        gc.setForeground(col(mix(fg, bg, 0.35)));
+        gc.drawRoundRectangle(bx, by, bw - 1, 21, 5, 5);
+        int typed = tau < 0.5 ? 0 : (int) Math.min(3, (tau - 0.5) / 0.3 + 1);
+        gc.setForeground(col(typed == 0 ? muted : fg));
+        text(gc, typed == 0 ? "Search scripts" : "ord".substring(0, typed), bx + 7, by + 4);
+        double dim = clamp((tau - 0.5) / 0.8);
+        boolean filtered = tau >= 1.3, pinned = tau >= 1.7;
+        int y = py + 42;
+        if (pinned) {
+            gc.setForeground(col(muted));
+            text(gc, "Pinned", px + 12, y);
+            y += 22;
+        } else if (!filtered) {
+            gc.setForeground(col(muted));
+            text(gc, "Revenue", px + 12, y);
+            y += 22;
+        }
+        String[] names = {"orders.sql", "refunds.sql", "events.sql", "api_dump.sql"};
+        for (int i = 0; i < names.length; i++) {
+            if (filtered && i > 0) {
+                break;
+            }
+            if (i == 0) {
+                gc.setBackground(col(mix(accent, bg, 0.18)));
+                gc.fillRectangle(px + 1, y - 3, RW, 20);
+                gc.setBackground(col(accent));
+                gc.fillRectangle(px + 1, y - 3, 2, 20);
+                gc.setForeground(col(fg));
+            } else {
+                gc.setAlpha((int) (255 - 175 * dim));
+                gc.setForeground(col(mix(fg, bg, 0.75)));
+            }
+            text(gc, names[i], px + 22, y);
+            gc.setAlpha(255);
+            if (i == 0 && pinned) {
+                gc.setBackground(col(accent));
+                gc.fillOval(px + RW - 18, y, 7, 7);
+                gc.setForeground(col(accent));
+                gc.drawLine(px + RW - 15, y + 7, px + RW - 15, y + 12);
+            }
+            y += 22;
+        }
+    }
+
+    /** Office Support: the XLSX export, as a small card with a progress bar. */
+    private void drawExport(GC gc, double tau, int x, int y, int w, int muted, int accent) {
+        double p = out((tau - 0.5) / 1.1);
+        gc.setAlpha((int) (255 * out(tau / 0.25)));
+        gc.setBackground(col(panelFill()));
+        gc.fillRoundRectangle(x, y, w, 92, 8, 8);
+        gc.setForeground(col(mix(fg, bg, 0.3)));
+        gc.drawRoundRectangle(x, y, w - 1, 91, 8, 8);
+        gc.setFont(small);
+        gc.setForeground(col(fg));
+        text(gc, "Export data  \u203a  XLSX", x + 14, y + 12);
+        gc.setForeground(col(muted));
+        text(gc, "revenue.xlsx", x + 14, y + 32);
+        gc.setBackground(col(mix(fg, bg, 0.12)));
+        gc.fillRoundRectangle(x + 14, y + 56, w - 28, 8, 4, 4);
+        gc.setBackground(col(accent));
+        gc.fillRoundRectangle(x + 14, y + 56, Math.max(8, (int) ((w - 28) * p)), 8, 4, 4);
+        if (tau > 1.7) {
+            gc.setForeground(col(fg));
+            text(gc, "Saved: 18,204 rows", x + 14, y + 70);
+        }
+        gc.setAlpha(255);
     }
 
     /**
@@ -742,7 +799,6 @@ final class WelcomeDialog {
         if (CACHE) {
             gc.setBackground(col(panelFill()));
             gc.fillRectangle(0, 0, w, ey + 5 * lh + 9);
-            drawBand(gc, 0, 0, w);
         }
         gc.setFont(mono);
         String alias = ord == 0 ? "o" : "ord".substring(0, ord);
@@ -836,9 +892,6 @@ final class WelcomeDialog {
             gc.setBackground(col(accent));
             gc.fillRectangle(x + i * 19, base - h, 14, h);
         }
-        focusX = x + 4 * 19 + 7;
-        focusY = y + 40;
-        hasFocus = t > 0.3;
         gc.setForeground(col(mix(fg, bg, 0.3)));
         gc.drawLine(x - 4, base, x + BARS.length * 19, base);
         if (t > 1.4) {
@@ -865,11 +918,6 @@ final class WelcomeDialog {
             if (isSel) {
                 gc.setBackground(col(mix(accent, bg, 0.32)));
                 gc.fillRectangle(x - 4, ry - 1, 215, lh);
-            }
-            if (isSel || i == Math.min(6, (int) ((t - 0.25) / 0.2)) && t < 1.7) {
-                focusX = x + 150;
-                focusY = ry + lh / 2;
-                hasFocus = true;
             }
             gc.setAlpha((int) (255 * p));
             String val = rows[i][2].toString();
