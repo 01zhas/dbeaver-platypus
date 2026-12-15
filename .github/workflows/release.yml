@@ -11,6 +11,11 @@ on:
         description: Release tag, for example v1.0.0-beta.1 (created on the current commit if it does not exist)
         required: true
         type: string
+      sgt_ref:
+        description: Branch or tag of dbeaver-sql-autocomplete to build SQL Ghost Text from
+        required: false
+        default: develop
+        type: string
   push:
     tags: [ 'v*' ]
 
@@ -27,6 +32,7 @@ jobs:
     timeout-minutes: 30
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
+      SGT_REF: ${{ inputs.sgt_ref || 'develop' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
@@ -38,7 +44,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/src"
           for r in dbeaver-multi-caret dbeaver-json-tools dbeaver-data-profiler dbeaver-workspace-tabs dbeaver-sql-autocomplete; do
-            b=""; [ "$r" = dbeaver-sql-autocomplete ] && b="--branch develop"
+            b=""; [ "$r" = dbeaver-sql-autocomplete ] && b="--branch ${SGT_REF:-develop}"
             git clone --quiet --depth 1 $b "https://github.com/${GITHUB_REPOSITORY_OWNER}/$r.git" "$RUNNER_TEMP/src/$r"
             echo "$r $(git -C "$RUNNER_TEMP/src/$r" rev-parse --short HEAD)" | tee -a "$RUNNER_TEMP/commits.txt"
           done
