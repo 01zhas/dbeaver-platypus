@@ -30,9 +30,14 @@ done
 EXTRA="$EXTRA $W/dbeaver-workspace-tabs/build/p2src"
 # SQL Ghost Text: built from its develop checkout (Search Everywhere is not in the last release); its p2 ZIP is a p2 repository.
 SGT="$W/sgt"; rm -rf "$SGT"; mkdir -p "$SGT"
-# repo.maven.apache.org answers 429 to CI runners; fetch the pinned libraries from repo1.maven.org first (checksums stay enforced by the lock).
+# Maven Central answers 429 to CI runners at times: try the Google mirror, then repo1, then the main host, per file.
+# Checksums stay enforced here and again by SGT's own script.
 (cd "$W/dbeaver-sql-autocomplete" && mkdir -p build/dependencies && while read -r sum art; do art=${art%$'\r'}; f=build/dependencies/${art##*/}
-  [ -f "$f" ] || { curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors "https://repo1.maven.org/maven2/$art" -o "$f.part" && echo "$sum  $f.part" | sha256sum -c --quiet - && mv "$f.part" "$f"; }
+  [ -f "$f" ] && continue
+  ok=""; for attempt in 1 2 3; do for host in https://maven-central.storage-download.googleapis.com/maven2 https://repo1.maven.org/maven2 https://repo.maven.apache.org/maven2; do
+    if curl -fsSL --connect-timeout 10 --max-time 90 "$host/$art" -o "$f.part" && echo "$sum  $f.part" | sha256sum -c --quiet -; then mv "$f.part" "$f"; ok=1; break 2; fi
+  done; sleep 15; done
+  [ -n "$ok" ] || { echo "could not fetch $art" >&2; exit 1; }
 done < packaging/dependencies.lock)
 (cd "$W/dbeaver-sql-autocomplete" && bash build.sh >/dev/null && python3 packaging/package.py >/dev/null)
 unzip -q "$W"/dbeaver-sql-autocomplete/build/sql-ghost-text-*-p2.zip -d "$SGT"
