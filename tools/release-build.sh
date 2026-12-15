@@ -15,7 +15,10 @@ for r in dbeaver-multi-caret dbeaver-json-tools; do
 done
 (cd "$W/dbeaver-data-profiler" && bash build.sh compile && bash tools/package.sh >/dev/null); EXTRA="$EXTRA $W/dbeaver-data-profiler/build/p2src"
 # Workspace Tabs: its tools/package.sh publishes inside Docker; the bundle and feature jars it hands to the publisher are all we need.
-(cd "$W/dbeaver-workspace-tabs" && bash build.sh compile >/dev/null
+(cd "$W/dbeaver-workspace-tabs"
+ # build.sh compile needs a JUnit cache in ~/.m2 only to define a variable; compile directly
+ rm -rf build/classes; mkdir -p build/classes
+ javac --release 21 -nowarn -proc:none -cp "$DBEAVER_PLUGIN_DIR/*" -d build/classes $(find VerticalTabs/src -name '*.java')
  VER=$(sed -n 's/^Bundle-Version: \(.*\)\.qualifier/\1/p' VerticalTabs/META-INF/MANIFEST.MF)
  rm -rf build/p2src build/bundle build/feat; mkdir -p build/p2src/plugins build/p2src/features build/bundle/META-INF build/feat
  cp -R build/classes/. build/bundle/; cp -R VerticalTabs/icons VerticalTabs/schema VerticalTabs/plugin.xml build/bundle/
