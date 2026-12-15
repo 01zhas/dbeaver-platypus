@@ -30,6 +30,10 @@ done
 EXTRA="$EXTRA $W/dbeaver-workspace-tabs/build/p2src"
 # SQL Ghost Text: built from its develop checkout (Search Everywhere is not in the last release); its p2 ZIP is a p2 repository.
 SGT="$W/sgt"; rm -rf "$SGT"; mkdir -p "$SGT"
+# repo.maven.apache.org answers 429 to CI runners; fetch the pinned libraries from repo1.maven.org first (checksums stay enforced by the lock).
+(cd "$W/dbeaver-sql-autocomplete" && mkdir -p build/dependencies && while read -r sum art; do art=${art%$'\r'}; f=build/dependencies/${art##*/}
+  [ -f "$f" ] || { curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors "https://repo1.maven.org/maven2/$art" -o "$f.part" && echo "$sum  $f.part" | sha256sum -c --quiet - && mv "$f.part" "$f"; }
+done < packaging/dependencies.lock)
 (cd "$W/dbeaver-sql-autocomplete" && bash build.sh >/dev/null && python3 packaging/package.py >/dev/null)
 unzip -q "$W"/dbeaver-sql-autocomplete/build/sql-ghost-text-*-p2.zip -d "$SGT"
 EXTRA_SRC="$EXTRA" bash tools/portable.sh "$SGT" https://dbeaver.io/update/office/latest/
