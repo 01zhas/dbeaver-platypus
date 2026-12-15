@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build the Portable release ZIP from the CURRENT default branches of the suite plug-ins (no update sites needed).
 #   DBEAVER_DIR=<unpacked DBeaver CE> tools/release-build.sh <workdir>
-# <workdir> must hold plain checkouts: dbeaver-multi-caret, dbeaver-json-tools, dbeaver-data-profiler, dbeaver-workspace-tabs.
-# SQL Ghost Text comes from its latest GitHub release (its own portable ZIP); Office Support from dbeaver.io.
+# <workdir> must hold plain checkouts: dbeaver-multi-caret, dbeaver-json-tools, dbeaver-data-profiler, dbeaver-workspace-tabs, dbeaver-sql-autocomplete (develop).
+# SQL Ghost Text is built from the develop checkout dbeaver-sql-autocomplete; Office Support comes from dbeaver.io.
 # One qualifier (QUALIFIER, default now) is stamped on everything built here, so the ZIP is reproducible from the commits.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,8 +25,8 @@ done
  sed "s/\.qualifier/.$QUALIFIER/" "VerticalTabs Feature/feature.xml" > build/feat/feature.xml
  jar --create --file "build/p2src/features/com.abapblog.verticaltabs.feature_$VER.$QUALIFIER.jar" -C build/feat feature.xml)
 EXTRA="$EXTRA $W/dbeaver-workspace-tabs/build/p2src"
-# SQL Ghost Text: the portable ZIP of its latest release is itself a p2 repository.
+# SQL Ghost Text: built from its develop checkout (Search Everywhere is not in the last release); its p2 ZIP is a p2 repository.
 SGT="$W/sgt"; rm -rf "$SGT"; mkdir -p "$SGT"
-url=$(gh api repos/01zhas/dbeaver-sql-autocomplete/releases/latest --jq '.assets[]|select(.name|endswith("-portable.zip"))|.browser_download_url')
-curl -fsSL -o "$W/sgt.zip" "$url"; unzip -q "$W/sgt.zip" -d "$SGT"
+(cd "$W/dbeaver-sql-autocomplete" && bash build.sh >/dev/null && python3 packaging/package.py >/dev/null)
+unzip -q "$W"/dbeaver-sql-autocomplete/build/sql-ghost-text-*-p2.zip -d "$SGT"
 EXTRA_SRC="$EXTRA" bash tools/portable.sh "$SGT" https://dbeaver.io/update/office/latest/
