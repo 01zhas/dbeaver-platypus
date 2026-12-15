@@ -2,13 +2,13 @@ name: Release (Portable ZIP)
 
 # Builds the Portable ZIP from the current default branches of the suite plug-ins and attaches it to a GitHub release,
 # the same way SQL Ghost Text publishes its portable ZIP. Run it from Actions > Release > Run workflow, or push a tag v*.
-# A tag with a hyphen (v0.1.0-beta.1) is published as a pre-release.
+# A tag with a hyphen (v1.0.0-beta.1) is published as a pre-release.
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag, for example v0.1.0-beta.1 (created on the current commit if it does not exist)
+        description: Release tag, for example v1.0.0-beta.1 (created on the current commit if it does not exist)
         required: true
         type: string
   push:
@@ -37,8 +37,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/src"
-          for r in dbeaver-multi-caret dbeaver-json-tools dbeaver-data-profiler dbeaver-workspace-tabs; do
-            git clone --quiet --depth 1 "https://github.com/${GITHUB_REPOSITORY_OWNER}/$r.git" "$RUNNER_TEMP/src/$r"
+          for r in dbeaver-multi-caret dbeaver-json-tools dbeaver-data-profiler dbeaver-workspace-tabs dbeaver-sql-autocomplete; do
+            b=""; [ "$r" = dbeaver-sql-autocomplete ] && b="--branch develop"
+            git clone --quiet --depth 1 $b "https://github.com/${GITHUB_REPOSITORY_OWNER}/$r.git" "$RUNNER_TEMP/src/$r"
             echo "$r $(git -C "$RUNNER_TEMP/src/$r" rev-parse --short HEAD)" | tee -a "$RUNNER_TEMP/commits.txt"
           done
       - name: Build the Portable ZIP
@@ -62,7 +63,7 @@ jobs:
             echo "Settings: **Preferences > Platypus**. Overview: **Help > Platypus Welcome**."
             echo
             echo "## Contents"
-            echo "Platypus, SQL Ghost Text (latest release), Data Profiler, Workspace Tabs, Multi-Caret, JSON Tools and DBeaver Office Support (Apache-2.0, unmodified)."
+            echo "Platypus, SQL Ghost Text, Data Profiler, Workspace Tabs, Multi-Caret, JSON Tools and DBeaver Office Support (Apache-2.0, unmodified)."
             echo
             echo "## Built from"
             echo '```'
