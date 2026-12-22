@@ -47,4 +47,8 @@ SGT="$W/sgt"; rm -rf "$SGT"; mkdir -p "$SGT"
 done < packaging/dependencies.lock)
 (cd "$W/dbeaver-sql-autocomplete" && rm -f build/sql-ghost-text-*-p2.zip && bash build.sh >/dev/null && python3 packaging/package.py >/dev/null)
 unzip -q "$W"/dbeaver-sql-autocomplete/build/sql-ghost-text-*-p2.zip -d "$SGT"
-EXTRA_SRC="$EXTRA" bash tools/portable.sh "$SGT" https://dbeaver.io/update/office/latest/
+# SQL Focus has no repository yet: its p2 ZIP (binary, Apache-2.0) is kept in vendor/sql-focus/ and added when present.
+SOURCES=("$SGT")
+focus=$(ls "$ROOT"/vendor/sql-focus/*.zip 2>/dev/null | sort | tail -1 || true)
+if [ -n "$focus" ]; then rm -rf "$W/focus"; mkdir -p "$W/focus"; unzip -q "$focus" -d "$W/focus"; SOURCES+=("$W/focus"); fi
+EXTRA_SRC="$EXTRA" bash tools/portable.sh "${SOURCES[@]}" https://dbeaver.io/update/office/latest/

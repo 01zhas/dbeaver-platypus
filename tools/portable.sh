@@ -15,7 +15,8 @@ for d in ${EXTRA_SRC:-}; do cp -R "$d"/. build/portable/src/; done
 bash tools/bundle.sh build/portable/src "$Q"
 sed "s/\.qualifier/.$Q/" feature/feature.xml > build/portable/feat/feature.xml
 # Same feature as the online one, plus every plug-in of the suite whose update site does not exist yet.
-for f in dev.multicaret.feature dev.jsontools.feature; do
+focus=""; ls build/portable/src/features/dev.sqlfocus.feature_*.jar >/dev/null 2>&1 && focus=dev.sqlfocus.feature
+for f in dev.multicaret.feature dev.jsontools.feature $focus; do
   grep -q "$f" build/portable/feat/feature.xml || sed -i "s|</requires>|   <import feature=\"$f\"/>\n   </requires>|" build/portable/feat/feature.xml
 done
 # Pin every suite import to the version packed here (greater or equal). Without it p2 keeps an older copy of a plug-in that is
