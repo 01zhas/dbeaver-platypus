@@ -8,6 +8,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${DBEAVER_DIR:?set DBEAVER_DIR to an unpacked DBeaver}"; W=$(cd "$1" && pwd); ROOT=$PWD
 export QUALIFIER=${QUALIFIER:-$(date -u +%Y%m%d%H%M)}
+# PLATYPUS_VERSION (x.y.z, the release tag without "v") is stamped on the feature and the bundle so the ZIP name and the
+# version DBeaver shows match the release.
+if [ -n "${PLATYPUS_VERSION:-}" ]; then
+  sed -i -E '/<feature id="dev.platypus.feature"/ s/version="[0-9.]+\.qualifier"/version="'"$PLATYPUS_VERSION"'.qualifier"/' feature/feature.xml
+  sed -i -E 's/^Bundle-Version: .*\.qualifier/Bundle-Version: '"$PLATYPUS_VERSION"'.qualifier/' plugin/META-INF/MANIFEST.MF
+fi
 export DBEAVER_PLUGIN_DIR="$DBEAVER_DIR/plugins"
 EXTRA=""
 for r in dbeaver-multi-caret dbeaver-json-tools; do
@@ -39,6 +45,6 @@ SGT="$W/sgt"; rm -rf "$SGT"; mkdir -p "$SGT"
   done; sleep 15; done
   [ -n "$ok" ] || { echo "could not fetch $art" >&2; exit 1; }
 done < packaging/dependencies.lock)
-(cd "$W/dbeaver-sql-autocomplete" && bash build.sh >/dev/null && python3 packaging/package.py >/dev/null)
+(cd "$W/dbeaver-sql-autocomplete" && rm -f build/sql-ghost-text-*-p2.zip && bash build.sh >/dev/null && python3 packaging/package.py >/dev/null)
 unzip -q "$W"/dbeaver-sql-autocomplete/build/sql-ghost-text-*-p2.zip -d "$SGT"
 EXTRA_SRC="$EXTRA" bash tools/portable.sh "$SGT" https://dbeaver.io/update/office/latest/
