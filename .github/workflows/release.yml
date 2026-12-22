@@ -16,6 +16,11 @@ on:
         required: false
         default: develop
         type: string
+      pins:
+        description: 'Optional commits to build from, e.g. "dbeaver-data-profiler=6d42e3f dbeaver-workspace-tabs=6d76977" (default: branch heads)'
+        required: false
+        default: ''
+        type: string
   push:
     tags: [ 'v*' ]
 
@@ -33,6 +38,7 @@ jobs:
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       SGT_REF: ${{ inputs.sgt_ref || 'develop' }}
+      PINS: ${{ inputs.pins }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
@@ -45,7 +51,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/src"
           for r in dbeaver-multi-caret dbeaver-json-tools dbeaver-data-profiler dbeaver-workspace-tabs dbeaver-sql-autocomplete; do
             b=""; [ "$r" = dbeaver-sql-autocomplete ] && b="--branch ${SGT_REF:-develop}"
-            git clone --quiet --depth 1 $b "https://github.com/${GITHUB_REPOSITORY_OWNER}/$r.git" "$RUNNER_TEMP/src/$r"
+            pin=""; for kv in $PINS; do [ "${kv%%=*}" = "$r" ] && pin=${kv#*=}; done
+            if [ -n "$pin" ]; then
+              git clone --quiet $b "https://github.com/${GITHUB_REPOSITORY_OWNER}/$r.git" "$RUNNER_TEMP/src/$r"
+              git -C "$RUNNER_TEMP/src/$r" checkout --quiet "$pin"
+            else
+              git clone --quiet --depth 1 $b "https://github.com/${GITHUB_REPOSITORY_OWNER}/$r.git" "$RUNNER_TEMP/src/$r"
+            fi
             echo "$r $(git -C "$RUNNER_TEMP/src/$r" rev-parse --short HEAD)" | tee -a "$RUNNER_TEMP/commits.txt"
           done
       - name: Build the Portable ZIP
