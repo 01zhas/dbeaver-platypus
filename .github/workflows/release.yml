@@ -16,6 +16,11 @@ on:
         required: false
         default: develop
         type: string
+      notes:
+        description: Extra lines for the release description (use \n for a new line)
+        required: false
+        default: ''
+        type: string
       pins:
         description: 'Optional commits to build from, e.g. "dbeaver-data-profiler=6d42e3f dbeaver-workspace-tabs=6d76977" (default: branch heads)'
         required: false
@@ -39,6 +44,7 @@ jobs:
       TAG: ${{ inputs.tag || github.ref_name }}
       SGT_REF: ${{ inputs.sgt_ref || 'develop' }}
       PINS: ${{ inputs.pins }}
+      EXTRA_NOTES: ${{ inputs.notes }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
@@ -83,7 +89,8 @@ jobs:
             echo "Settings: **Preferences > Platypus**. Overview: **Help > Platypus Welcome**."
             echo
             echo "## Contents"
-            echo "Platypus, SQL Ghost Text, Data Profiler, Workspace Tabs, Multi-Caret, JSON Tools and DBeaver Office Support (Apache-2.0, unmodified)."
+            echo "Platypus, SQL Ghost Text, Data Profiler, Workspace Tabs, Multi-Caret, JSON Tools, DBeaver Office Support (Apache-2.0, unmodified) and, when present in vendor/sql-focus, SQL Focus."
+            if [ -n "${EXTRA_NOTES:-}" ]; then echo; printf '%b\n' "$EXTRA_NOTES"; fi
             echo
             echo "## Built from"
             echo '```'
