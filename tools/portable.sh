@@ -18,6 +18,13 @@ sed "s/\.qualifier/.$Q/" feature/feature.xml > build/portable/feat/feature.xml
 for f in dev.multicaret.feature dev.jsontools.feature; do
   grep -q "$f" build/portable/feat/feature.xml || sed -i "s|</requires>|   <import feature=\"$f\"/>\n   </requires>|" build/portable/feat/feature.xml
 done
+# Pin every suite import to the version packed here (greater or equal). Without it p2 keeps an older copy of a plug-in that is
+# already installed (for example SQL Ghost Text installed on its own) because that copy satisfies the unversioned import.
+for j in build/portable/src/features/*.jar; do
+  n=$(basename "$j" .jar); id=${n%%_*}; v=${n#*_}
+  case "$id" in dev.platypus.feature|org.jkiss.*) continue;; esac
+  sed -i "s|<import feature=\"$id\"[^>]*/>|<import feature=\"$id\" version=\"$v\" match=\"greaterOrEqual\"/>|" build/portable/feat/feature.xml
+done
 jar --create --file "build/portable/src/features/dev.platypus.feature_$VER.$Q.jar" -C build/portable/feat feature.xml
 L=$(ls "$DBEAVER_DIR"/plugins/org.eclipse.equinox.launcher_*.jar | head -1)
 java -jar "$L" -nosplash -consoleLog -data "$PWD/build/portable/ws" -application org.eclipse.equinox.p2.publisher.FeaturesAndBundlesPublisher \

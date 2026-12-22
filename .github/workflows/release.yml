@@ -51,6 +51,8 @@ jobs:
       - name: Build the Portable ZIP
         run: |
           set -euo pipefail
+          v=${TAG#v}; v=${v%%-*}
+          if [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then export PLATYPUS_VERSION=$v; fi
           bash tools/release-build.sh "$RUNNER_TEMP/src"
           cd build
           sha256sum platypus-*-portable.zip > SHA256SUMS.txt
