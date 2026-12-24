@@ -45,6 +45,10 @@ SGT="$W/sgt"; rm -rf "$SGT"; mkdir -p "$SGT"
   done; sleep 15; done
   [ -n "$ok" ] || { echo "could not fetch $art" >&2; exit 1; }
 done < packaging/dependencies.lock)
+# SQL Ghost Text keeps one version across many develop commits, and p2 does not replace an installed plug-in of the same version,
+# so an update would silently keep the old jar. Stamp the build qualifier like every other plug-in of the suite.
+(cd "$W/dbeaver-sql-autocomplete" && sed -i -E "s/^(Bundle-Version: [0-9]+\.[0-9]+\.[0-9]+)\.v[0-9]+/\1.v$QUALIFIER/" META-INF/MANIFEST.MF)
 (cd "$W/dbeaver-sql-autocomplete" && rm -f build/sql-ghost-text-*-p2.zip && bash build.sh >/dev/null && python3 packaging/package.py >/dev/null)
 unzip -q "$W"/dbeaver-sql-autocomplete/build/sql-ghost-text-*-p2.zip -d "$SGT"
+(cd "$W/dbeaver-sql-autocomplete" && git checkout -q -- META-INF/MANIFEST.MF)
 EXTRA_SRC="$EXTRA" bash tools/portable.sh "$SGT" https://dbeaver.io/update/office/latest/
