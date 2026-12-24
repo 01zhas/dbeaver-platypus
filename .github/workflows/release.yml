@@ -89,7 +89,7 @@ jobs:
             echo "Settings: **Preferences > Platypus**. Overview: **Help > Platypus Welcome**."
             echo
             echo "## Contents"
-            echo "Platypus, SQL Ghost Text, Data Profiler, Workspace Tabs, Multi-Caret, JSON Tools, DBeaver Office Support (Apache-2.0, unmodified) and, when present in vendor/sql-focus, SQL Focus."
+            echo "Platypus, SQL Ghost Text, Data Profiler, Workspace Tabs, Multi-Caret, JSON Tools, DBeaver Office Support (Apache-2.0, unmodified)."
             if [ -n "${EXTRA_NOTES:-}" ]; then echo; printf '%b\n' "$EXTRA_NOTES"; fi
             echo
             echo "## Built from"
