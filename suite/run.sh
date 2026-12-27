@@ -13,6 +13,9 @@ OUT=${OUT:-$HERE/out}; mkdir -p "$OUT"; MODE=${1:-all}
 [ -n "${JAVA_HOME:-}" ] && export PATH="$JAVA_HOME/bin:$PATH"  # DBeaver 26.3 plug-ins are Java 25 class files: build with a JDK 25
 export DBEAVER_PLUGIN_DIR=$DBEAVER_DIR/plugins JUNIT_DIR=${JUNIT_DIR:-/opt/gradle-8.14.3/lib}
 REPLAY_ONLY=${REPLAY_ONLY:-wt}
+# Windows (Git Bash on a runner): native launcher names and paths; there is no Xvfb and no xdotool, the runner has a desktop.
+IS_WIN=0; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) IS_WIN=1 ;; esac
+p() { if [ $IS_WIN = 1 ]; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 Q=${QUALIFIER:-$(date -u +%Y%m%d%H%M)}; export QUALIFIER=$Q
 R_SGT=$REPOS/dbeaver-sql-autocomplete R_DP=$REPOS/dbeaver-data-profiler R_WT=$REPOS/dbeaver-workspace-tabs
 R_MC=$REPOS/dbeaver-multi-caret R_JT=$REPOS/dbeaver-json-tools
@@ -59,23 +62,29 @@ build_all() {
 
 # Disposable DBeaver with all five plug-ins installed together. Sets W (temp dir), A (app), WS (workspace), S (settings dir).
 setup_app() {
-  [ -n "${SKIP_BUILD:-}${ZIP_REPO:-}" ] || build_all || { echo "build failed, see $OUT/build.log"; printf 'L-BUILD\tFAIL\tsee build.log\n' >"$OUT/live.tsv"; return 1; }
+  [ -n "${SKIP_BUILD:-}${ZIP_REPO:-}${PREBUILT:-}" ] || build_all || { echo "build failed, see $OUT/build.log"; printf 'L-BUILD\tFAIL\tsee build.log\n' >"$OUT/live.tsv"; return 1; }
   W=$(mktemp -d); cp -r "$DBEAVER_DIR" "$W/app"; A=$W/app; WS=$W/data/workspace6
-  dir() { "$A/dbeaver" -nosplash -consoleLog -application org.eclipse.equinox.p2.director "$@" -data "$W/dws" -vmargs -Declipse.p2.mirrors=false >>"$OUT/director.log" 2>&1; }
+  GUI=$A/dbeaver; CON=$A/dbeaver; [ $IS_WIN = 1 ] && { GUI=$A/dbeaver.exe; CON=$A/dbeaverc.exe; }
+  dir() { "$CON" -nosplash -consoleLog -application org.eclipse.equinox.p2.director "$@" -data "$(p "$W/dws")" -vmargs -Declipse.p2.mirrors=false >>"$OUT/director.log" 2>&1; }
   : >"$OUT/director.log"
   if [ -n "${ZIP_REPO:-}" ]; then # ZIP mode: test a finished Platypus (unpacked Portable ZIP or its p2 repository) instead of the repositories
     dir -repository "file:$ZIP_REPO" -installIU dev.platypus.feature.feature.group \
       || { tail -20 "$OUT/director.log"; printf 'L-INSTALL\tFAIL\tplatypus feature from ZIP_REPO\n' >"$OUT/live.tsv"; return 1; }
     printf 'L-INSTALL\tPASS\tPlatypus feature installed from %s\n' "$ZIP_REPO" >"$OUT/live-install.tsv"
   else
-  local repos="file:$R_MC/build/p2,file:$R_JT/build/p2,file:$R_DP/build/p2,file:$R_WT/build/p2,jar:file:$(ls -t "$R_SGT"/build/sql-ghost-text-*-p2.zip | head -1)!/"
+  local repos
+  if [ -n "${PREBUILT:-}" ]; then # p2 repositories built elsewhere (Linux job): $PREBUILT/{mc,jt,dp,wt,sgt}
+    repos="file:$(p "$PREBUILT")/mc,file:$(p "$PREBUILT")/jt,file:$(p "$PREBUILT")/dp,file:$(p "$PREBUILT")/wt,file:$(p "$PREBUILT")/sgt"
+  else
+  repos="file:$R_MC/build/p2,file:$R_JT/build/p2,file:$R_DP/build/p2,file:$R_WT/build/p2,jar:file:$(ls -t "$R_SGT"/build/sql-ghost-text-*-p2.zip | head -1)!/"
+  fi
   local ius="" f; for f in "SGT dev.sqlghost.dbeaver.feature.feature.group" "DP dev.dataprofiler.feature.feature.group" "WT com.abapblog.verticaltabs.feature.feature.group" "MC dev.multicaret.feature.feature.group" "JT dev.jsontools.feature.feature.group"; do
     case " ${WITHOUT:-} " in *" ${f%% *} "*) ;; *) ius="$ius,${f#* }" ;; esac; done
   dir -repository "$repos" -installIU "${ius#,}" \
     || { tail -20 "$OUT/director.log"; printf 'L-INSTALL\tFAIL\tp2 director\n' >"$OUT/live.tsv"; return 1; }
   printf 'L-INSTALL\tPASS\tfive features installed together\n' >"$OUT/live-install.tsv"
   fi
-  printf '%s\n' -Duser.home="$W" -Duser.language=en -Duser.country=US -Dosgi.nl=en_US -Dproduct.config.disable=true -Djava.awt.headless=true -Xmx2g >>"$A/dbeaver.ini"
+  printf '\n%s\n' -Duser.home="$(p "$W")" -Duser.language=en -Duser.country=US -Dosgi.nl=en_US -Dproduct.config.disable=true -Djava.awt.headless=true -Xmx2g >>"$A/dbeaver.ini"
   S=$WS/.metadata/.plugins/org.eclipse.core.runtime/.settings; mkdir -p "$S" "$WS/General/Scripts" "$WS/General/.dbeaver" "$WS/.metadata/.config"
   printf '%s\n' eclipse.preferences.version=1 sample.database.canceled=true ui.show.tip.of.the.day.on.startup=false \
     tipOfTheDayInitializer.notFirstRun=true ui.auto.update.check=false database.editor.connect.on.activate=false >"$S/org.jkiss.dbeaver.core.prefs"
@@ -101,27 +110,30 @@ itest_bundle() {
   add_bundle "$sn" 1.0.0.0 "$W/$sn.mf" "$d/plugin.xml" "$c"
 }
 
-start_x() { export DISPLAY=:98 NO_AT_BRIDGE=1; Xvfb :98 -screen 0 1600x1000x24 -nolisten tcp >"$OUT/xvfb.log" 2>&1 & XV=$!
+start_x() { [ $IS_WIN = 1 ] && return 0; export DISPLAY=:98 NO_AT_BRIDGE=1; Xvfb :98 -screen 0 1600x1000x24 -nolisten tcp >"$OUT/xvfb.log" 2>&1 & XV=$!
   sleep 2; openbox >"$OUT/openbox.log" 2>&1 & OB=$!; }
-stop_x() { kill $OB $XV 2>/dev/null; }
+stop_x() { [ $IS_WIN = 1 ] || kill $OB $XV 2>/dev/null; true; }
 
 # ZIP_REPO=<dir>: test a finished Platypus (p2 repository of the Portable ZIP); COMPILE_CP=<plugins dir> compiles the test bundle
 # against other DBeaver plug-ins than the ones run (a JDK older than the run DBeaver's Java cannot read its classes).
 # WITHOUT="DP JT": leave these plug-ins out (negative run: the scenarios of a missing plug-in must FAIL).
 live() {
   setup_app || return 1; trap 'rm -rf "$W"' RETURN
-  mkdir -p "$W/itc"; javac --release 21 -nowarn -proc:none -cp "${COMPILE_CP:-$A/plugins}/*" -d "$W/itc" $(find "$HERE/it/src" -name '*.java') 2>&1 | grep -v '^Picked'
+  mkdir -p "$W/itc"; javac --release 21 -nowarn -proc:none -cp "$(p "${COMPILE_CP:-$A/plugins}")/*" -d "$(p "$W/itc")" $(find "$HERE/it/src" -name '*.java') 2>&1 | grep -v '^Picked'
   add_bundle dev.platypus.suite.it 1.0.0 "$HERE/it/META-INF-MANIFEST.MF" "$HERE/it/plugin.xml" "$W/itc"
   rm -f "$OUT/live.tsv"; log "live DBeaver under Xvfb"; start_x
   local dbenv=()
   if pg_isready -q -h dpdb 2>/dev/null; then
     python3 -I "$HERE/dp-seed.py" "$WS/General"; dbenv=(PLATYPUS_SUITE_DB=1)
+    [ -n "${SR_PORT:-}" ] && dbenv+=(PLATYPUS_SUITE_SR=1)
     [ -n "${DRIVER_CACHE:-}" ] && { mkdir -p "$W/.local/share/DBeaverData/drivers/maven"; cp -R "$DRIVER_CACHE/." "$W/.local/share/DBeaverData/drivers/maven/"; }
   else echo "no PostgreSQL at dpdb:5432 (suite/pg-setup.sh): the user-action scenarios are skipped"; fi
   ( while :; do w=$(xdotool search --name "Driver settings" 2>/dev/null | head -1); [ -n "$w" ] && xdotool windowactivate "$w" key Return; sleep 2; done ) & local dw=$!
   ( sleep $(( ${LIVE_TIMEOUT:-420} - 8 )); scrot -o "$OUT/live-timeout.png" 2>/dev/null ) & local sw=$!
-  env PLATYPUS_SUITE_OUT=$OUT PLATYPUS_SUITE_ONLY="${ONLY:-}" "${dbenv[@]}" timeout "${LIVE_TIMEOUT:-420}" "$A/dbeaver" -nosplash -data "$WS" -consoleLog >"$OUT/live-dbeaver.log" 2>&1
+  env PLATYPUS_SUITE_OUT="$(p "$OUT")" PLATYPUS_SUITE_ONLY="${ONLY:-}" "${dbenv[@]}" timeout "${LIVE_TIMEOUT:-420}" "$GUI" -nosplash -data "$(p "$WS")" -consoleLog >"$OUT/live-dbeaver.log" 2>&1
   kill $dw $sw 2>/dev/null; stop_x
+  # DRIVER_CACHE_OUT=<dir>: keep the JDBC drivers DBeaver downloaded, to pass as DRIVER_CACHE to the next run (driver classes load only after a restart)
+  [ -n "${DRIVER_CACHE_OUT:-}" ] && mkdir -p "$DRIVER_CACHE_OUT" && cp -R "$W/.local/share/DBeaverData/drivers/maven/." "$DRIVER_CACHE_OUT/" 2>/dev/null
   [ -f "$OUT/live.tsv" ] || printf 'L-RUN\tFAIL\tno result file; see live-dbeaver.log\n' >"$OUT/live.tsv"
 }
 
@@ -170,7 +182,7 @@ replay_wt() {
 run_phases() { # id-prefix envvar outdir-var phases...   (phase file + done file protocol of the plug-ins' own suites)
   local env=$1 outdir=$2; shift 2
   # DBeaver asks once "Download driver files" before the first connect of a fresh profile: answer it like a user would.
-  ( for _ in $(seq 150); do w=$(xdotool search --name "Driver settings" 2>/dev/null | head -1); [ -n "$w" ] && { xdotool windowactivate "$w" key Return; break; }; sleep 2; done ) &
+  dialog_watch &
   local dw=$!
   for ph in "$@"; do
     echo "$ph" >"$outdir/phase"; rm -f "$outdir/it-$ph.done"

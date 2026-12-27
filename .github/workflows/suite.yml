@@ -3,6 +3,11 @@ name: Suite
 # Manual or weekly, because it builds five repositories; it never publishes anything.
 on:
   workflow_dispatch:
+    inputs:
+      zip_url:
+        description: 'Finished Portable ZIP (release asset URL) to install and run the live tier on; empty = skip'
+        required: false
+        default: ''
   schedule:
     - cron: '0 5 * * 1'
 permissions:
@@ -28,19 +33,90 @@ jobs:
         with: { distribution: temurin, java-version: '25' }
       - name: Tools (DBeaver CE, JUnit, SQLite)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgtk-3-0 python3
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgtk-3-0 python3 xdotool openbox scrot
           curl -fsSL https://github.com/dbeaver/dbeaver/releases/download/26.3.1/dbeaver-ce-26.3.1-linux-x86_64.tar.gz | tar xz -C "$RUNNER_TEMP"
+          # the plug-ins' own unit tests need the DBeaver jars they were signed against (26.3.1 jars fail with "signer information does not match", Platypus issue 20)
+          mkdir -p "$RUNNER_TEMP/u" && curl -fsSL https://github.com/dbeaver/dbeaver/releases/download/26.2.4/dbeaver-ce-26.2.4-linux-x86_64.tar.gz | tar xz -C "$RUNNER_TEMP/u"
           bash dbeaver-workspace-tabs/tools/fetch-junit.sh
           mkdir -p "$RUNNER_TEMP/j"
           for u in junit/junit/4.13.2/junit-4.13.2.jar org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar org/xerial/sqlite-jdbc/3.49.1.0/sqlite-jdbc-3.49.1.0.jar; do
             curl -fsSL --retry 5 https://repo1.maven.org/maven2/$u -o "$RUNNER_TEMP/j/$(basename $u)"; done
       - name: Run suite
         run: |
-          export DBEAVER_DIR=$RUNNER_TEMP/dbeaver JUNIT_DIR=$RUNNER_TEMP/j SQLITE_JAR=$RUNNER_TEMP/j/sqlite-jdbc-3.49.1.0.jar
+          export DBEAVER_DIR=$RUNNER_TEMP/dbeaver UNIT_DBEAVER_DIR=$RUNNER_TEMP/u/dbeaver JUNIT_DIR=$RUNNER_TEMP/j SQLITE_JAR=$RUNNER_TEMP/j/sqlite-jdbc-3.49.1.0.jar
           bash dbeaver-platypus/suite/run.sh all
+      - name: Pack the p2 repositories for the Windows job
+        if: always()
+        run: |
+          mkdir -p prebuilt/sgt
+          cp -r dbeaver-multi-caret/build/p2 prebuilt/mc; cp -r dbeaver-json-tools/build/p2 prebuilt/jt
+          cp -r dbeaver-data-profiler/build/p2 prebuilt/dp; cp -r dbeaver-workspace-tabs/build/p2 prebuilt/wt
+          unzip -q "$(ls -t dbeaver-sql-autocomplete/build/sql-ghost-text-*-p2.zip | head -1)" -d prebuilt/sgt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: prebuilt-p2, path: prebuilt }
       - name: Coverage report
         if: always()
         run: cat dbeaver-platypus/suite/out/coverage.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: suite-out, path: dbeaver-platypus/suite/out }
+  windows:
+    # The same live tier on the platform Olzhas works on: Windows, DBeaver 26.3.1. No Xvfb, no xdotool: the runner has a desktop,
+    # so the scenarios that need real key presses or a database stay Linux-only (see the coverage report).
+    needs: suite
+    if: always()
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: dbeaver-platypus }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/download-artifact@v4
+        with: { name: prebuilt-p2, path: prebuilt }
+      - name: DBeaver CE 26.3.1 for Windows
+        run: |
+          mkdir -p dl unpack
+          curl -fsSL -o dl/db.zip https://github.com/dbeaver/dbeaver/releases/download/26.3.1/dbeaver-ce-26.3.1-windows-x86_64.zip
+          (cd unpack && jar xf ../dl/db.zip)
+          ls unpack
+          echo "DBEAVER_DIR=$PWD/unpack/dbeaver" >> "$GITHUB_ENV"
+      - name: Live tier on Windows
+        run: |
+          export PREBUILT=$PWD/prebuilt OUT=$PWD/out
+          bash dbeaver-platypus/suite/run.sh live
+      - name: Coverage report
+        if: always()
+        run: cat out/coverage.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: suite-out-windows, path: out }
+  zip:
+    # The finished Portable ZIP (a p2 repository) installed into a clean DBeaver 26.3.1, then the same live scenarios.
+    if: ${{ github.event.inputs.zip_url != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - name: Tools and the ZIP
+        env: { ZIP_URL: '${{ github.event.inputs.zip_url }}' }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgtk-3-0 python3 xdotool openbox scrot
+          curl -fsSL https://github.com/dbeaver/dbeaver/releases/download/26.3.1/dbeaver-ce-26.3.1-linux-x86_64.tar.gz | tar xz -C "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/zip" && curl -fsSL "$ZIP_URL" -o "$RUNNER_TEMP/p.zip" && unzip -q "$RUNNER_TEMP/p.zip" -d "$RUNNER_TEMP/zip"
+      - name: Live tier on the ZIP
+        run: |
+          # suite/run.sh also looks for the other repositories only when it builds; ZIP mode does not
+          DBEAVER_DIR=$RUNNER_TEMP/dbeaver ZIP_REPO=$RUNNER_TEMP/zip OUT=$PWD/out bash suite/run.sh live
+      - name: Coverage report
+        if: always()
+        run: cat out/coverage.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: suite-out-zip, path: out }
