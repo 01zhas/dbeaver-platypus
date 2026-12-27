@@ -1,0 +1,35 @@
+id	plugin	tier	scenario	status
+U-SGT	SGT	unit	Ghost: context, ranking, cache, SWT editor tier (own repo: test.sh standard/fast)	auto
+U-DP	DP	unit	Data Profiler: summary, charts, dashboards, pushdown, SQLite engine (build.sh test)	auto
+U-WT	WT	unit	Workspace Tabs: model, store, rename, new-script, search index (build.sh test)	auto
+U-MC	MC	unit	Multi-Caret: caret set and text edits (build.sh test)	auto
+U-JT	JT	unit	JSON Tools: path query and parsing (build.sh test)	auto
+L-INSTALL	ALL	live	All five features install together with the p2 director on a clean DBeaver	auto
+X-SGT-BUNDLE	SGT	live	Ghost bundle ACTIVE next to the other four	auto
+X-DP-BUNDLE	DP	live	Data Profiler bundle ACTIVE next to the other four	auto
+X-WT-BUNDLE	WT	live	Workspace Tabs bundle ACTIVE next to the other four	auto
+X-MC-BUNDLE	MC	live	Multi-Caret bundle ACTIVE next to the other four	auto
+X-JT-BUNDLE	JT	live	JSON Tools bundle ACTIVE next to the other four	auto
+X-SGT-COMMANDS	SGT	live	Ghost commands defined (show, clear, search)	auto
+X-MC-COMMANDS	MC	live	Multi-Caret commands defined (select next/all, wrap, lines to IN list, carets)	auto
+X-DP-COMMANDS	DP	live	Data Profiler dashboard commands defined	auto
+X-DP-PANEL	DP	live	Data Profiler result panel registered in DBeaver	auto
+X-JT-PANEL	JT	live	JSON Tools result panel registered in DBeaver	auto
+X-SGT-ADDIN	SGT	live	Ghost editor add-in registered in DBeaver SQL editor	auto
+X-WT-VIEW	WT	live	Vertical Tabs view opens	auto
+X-EDITOR-OPEN	ALL	live	SQL script opens in the SQL editor with all plug-ins loaded	auto
+X-MC-WRAP-IN-SQL	MC	live	Multi-Caret: select next x2 + wrap in parentheses edits the real SQL editor text	auto
+X-SGT-IN-EDITOR-STILL-TYPES	SGT+MC	live	Editor stays responsive after Multi-Caret edits with Ghost attached	auto
+X-WT-SEES-SCRIPT	WT+SGT	live	Vertical Tabs view alive with a script open beside it	auto
+X-NO-LOG-ERRORS	ALL	live	No error entries from any suite bundle in the DBeaver log during the run	auto
+G-WT-LIFECYCLE	WT	live	Tabs state across restart, folder close, corrupt state file, bench (WT itest phases main/restart/closefolder/closerestart/corrupt/bench)	gap
+G-SGT-COMPLETE-TYPING	SGT	live	Ghost suggestion appears while typing in the live editor on a connected database	gap
+G-SGT-STARROCKS	SGT	live	Completion on StarRocks with Open separate connection, delayed network	gap
+G-DP-PROFILE-RUN	DP	live	Run a query, open Data Profiler panel, profile a column, chart renders	gap
+G-DP-DASHBOARD	DP	live	Save a query as a dashboard widget, reopen the dashboard tab	gap
+G-JT-PANEL-TREE	JT	live	JSON cell shows the tree, search by path, copy path	gap
+G-MC-KEYS	MC	live	Real key bindings (Ctrl+D etc.) drive multi-caret through SWT events	gap
+G-CROSS-WT-SGT	WT+SGT	live	New script in Vertical Tabs gets Ghost suggestions; rename keeps Ghost history	gap
+G-CROSS-DP-JT	DP+JT	live	A JSON column opens in JT panel and profiles in DP without clashing on the result panel	gap
+G-PLATYPUS-CHANNEL	ALL	live	Install from the published Platypus update site (needs a published site, issue 11)	gap
+G-WINDOWS	ALL	live	Same live run on Windows DBeaver 26.3.1 (CI matrix)	gap
