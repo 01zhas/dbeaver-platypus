@@ -26,7 +26,7 @@ import org.eclipse.ui.dialogs.PreferencesUtil;
 /**
  * The Platypus welcome window. Left: the plug-ins as a plain list. Right: a scripted SQL editor that demonstrates them
  * one by one, in list order: ghost text is accepted, four carets rename an alias, the profiler fills in, a JSON path is
- * copied, the tab rail filters and pins, a result is exported to Excel. The tour plays once; clicking a plug-in plays
+ * copied, the tab rail filters and pins. The tour plays once; clicking a plug-in plays
  * only its demo and holds the last frame (its settings are one more click, on the selected row). Colours come from the
  * platform theme (light and dark), the code uses the user's editor font. Skippable (button, Esc, click), and with motion
  * off (Preferences > Platypus, or the system's reduce-motion setting) only the last frame is drawn.
@@ -35,7 +35,7 @@ final class WelcomeDialog {
     private static Shell open;
 
     // timeline (seconds)
-    private static final double INTRO = 0.3, BEAT = 2.4, END = INTRO + 6 * BEAT;   // six beats, one per plug-in, in list order
+    private static final double INTRO = 0.3, BEAT = 2.4, END = INTRO + 5 * BEAT;   // five beats, one per plug-in, in list order
     private static final String[] TABS = {"Grid", "Data Profiler", "JSON Tree"};
     private static final int[] BARS = {3, 8, 16, 26, 34, 31, 24, 17, 11, 7, 5, 3, 2, 1};
     private static final int PANEL_Y = 28;
@@ -597,7 +597,7 @@ final class WelcomeDialog {
 
         // editor text: depends only on a handful of discrete states, so it is drawn into an image per state
         int ex = px + RW + 22, ey = py + 14;
-        double t1 = INTRO, t2 = INTRO + BEAT, t3 = INTRO + 2 * BEAT, t4 = INTRO + 3 * BEAT, t5 = INTRO + 4 * BEAT, t6 = INTRO + 5 * BEAT;
+        double t1 = INTRO, t2 = INTRO + BEAT, t3 = INTRO + 2 * BEAT, t4 = INTRO + 3 * BEAT, t5 = INTRO + 4 * BEAT;
         boolean started = t >= t1, after1 = t >= t1 + 1.9, ghost = t >= t1 + 0.95 && !after1;
         int typed = t < t1 + 0.1 ? 0 : (int) Math.min(4, (t - t1 - 0.1) / 0.16);
         if (t >= t1 + 0.95) {
@@ -647,7 +647,7 @@ final class WelcomeDialog {
                 gc.drawLine(cox + typeCaret[0], coy + typeCaret[1], cox + typeCaret[0], coy + typeCaret[1] + lh - 3);
             }
         }
-        if (t >= t5 && t < t6) {
+        if (t >= t5) {
             drawRailSearch(gc, t - t5, px, py, ph, muted, accent);
         }
 
@@ -707,9 +707,6 @@ final class WelcomeDialog {
             drawProfile(gc, t - t3, ex, ry, muted, accent);
         } else {
             drawTree(gc, t - t4, ex, ry, px + pw, muted, accent);
-            if (t >= t6) {
-                drawExport(gc, t - t6, ex, ry + 158, Math.min(320, px + pw - ex - 24), muted, accent);
-            }
         }
     }
 
@@ -763,30 +760,6 @@ final class WelcomeDialog {
             }
             y += 22;
         }
-    }
-
-    /** Office Support: the XLSX export, as a small card with a progress bar. */
-    private void drawExport(GC gc, double tau, int x, int y, int w, int muted, int accent) {
-        double p = out((tau - 0.5) / 1.1);
-        gc.setAlpha((int) (255 * out(tau / 0.25)));
-        gc.setBackground(col(panelFill()));
-        gc.fillRoundRectangle(x, y, w, 92, 8, 8);
-        gc.setForeground(col(mix(fg, bg, 0.3)));
-        gc.drawRoundRectangle(x, y, w - 1, 91, 8, 8);
-        gc.setFont(small);
-        gc.setForeground(col(fg));
-        text(gc, "Export data  \u203a  XLSX", x + 14, y + 12);
-        gc.setForeground(col(muted));
-        text(gc, "revenue.xlsx", x + 14, y + 32);
-        gc.setBackground(col(mix(fg, bg, 0.12)));
-        gc.fillRoundRectangle(x + 14, y + 56, w - 28, 8, 4, 4);
-        gc.setBackground(col(accent));
-        gc.fillRoundRectangle(x + 14, y + 56, Math.max(8, (int) ((w - 28) * p)), 8, 4, 4);
-        if (tau > 1.7) {
-            gc.setForeground(col(fg));
-            text(gc, "Saved: 18,204 rows", x + 14, y + 70);
-        }
-        gc.setAlpha(255);
     }
 
     /**

@@ -26,7 +26,8 @@ One install, always the latest of every plug-in in the suite:
 - [Workspace Tabs](https://github.com/01zhas/dbeaver-workspace-tabs)
 - [Multi-Caret](https://github.com/01zhas/dbeaver-multi-caret)
 - [JSON Tools](https://github.com/01zhas/dbeaver-json-tools)
-- DBeaver Office Support (Excel/XLSX export and import), DBeaver's own Apache-2.0 extension, taken from `https://dbeaver.io/update/office/latest/`; not copied or modified. It needs the Java 25 that DBeaver 26.2 bundles.
+
+Excel (XLSX) export is not part of the suite: DBeaver 26.3.1 and newer have it built in. On an older DBeaver install DBeaver's own Office Support extension separately (`https://dbeaver.io/update/office/latest/`).
 
 Platypus is a **meta-package, not a copy**: a p2 feature with no code of its own that requires the feature of each
 plug-in, plus a composite update site that points at each plug-in's own update site. The plug-ins stay independently
@@ -49,8 +50,8 @@ the plug-ins it brought in, unless you installed one of them separately.
 
 ## Portable (offline)
 
-One ZIP with Platypus and every plug-in at pinned versions (SQL Ghost Text, Data Profiler, Workspace Tabs, Multi-Caret, JSON Tools,
-Office Support), no update site and no network: **Help → Install New Software… → Add… → Archive…**, clear *Contact all update
+One ZIP with Platypus and every plug-in at pinned versions (SQL Ghost Text, Data Profiler, Workspace Tabs, Multi-Caret, JSON Tools),
+no update site and no network: **Help → Install New Software… → Add… → Archive…**, clear *Contact all update
 sites during install*, select *Platypus*. Build: `DBEAVER_DIR=… tools/portable.sh <source>...` (see the header of that script;
 sources are unpacked p2 repositories or URLs). See [docs/PORTABLE.txt](docs/PORTABLE.txt).
 

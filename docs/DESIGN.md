@@ -18,7 +18,7 @@ Goal: one install, always the latest version of each plug-in, without merging co
 
 ## Risks and open points
 
-- **Office Support is third party (DBeaver Corp, Apache-2.0).** Referenced from its official site rather than redistributing the offline archive (`dbeaver-office-1.1.229-offline.zip`), so it stays current and no licence notice duty arises. If dbeaver.io changes the path, only `channels.json` changes. Verified by `tools/smoke.sh` (installs from dbeaver.io).
+- **Office Support is not in the suite.** DBeaver 26.3.1 ships the XLSX exporter in its own `data.transfer` bundle; the separate Office extension would register a second `stream.xlsx`. Platypus 1.0.7 dropped it; updating Platypus uninstalls the Office extension that an older Platypus brought in. DBeaver 26.3.0 and older have no built-in XLSX export.
 
 - **Channels differ.** Only SQL Ghost Text has beta/stable composites. Data Profiler and Workspace Tabs publish one flat update site holding every build (including prereleases), so both Platypus channels get their latest build. If they adopt channels, change `channels.json`.
 - **A plug-in site down** means that plug-in is unavailable; the others still install (non-atomic composite).

@@ -5,7 +5,7 @@
 **Directions considered.** (A) Waterline: the editor is a pond, the mascot rests on its edge and follows the action (the mascot and water were removed again on 2026-12-14 at the owner's request; the demo stayed). (B) Specimen plate: naturalist anatomy callouts. (C) Sonar: dark water, ripples. B explains nothing about the plug-ins, C is atmosphere without information; A shows the product. Two independent art-director reviews (concept, then the running build) drove the changes below.
 
 **Decisions.**
-- One tour (about 15 s), six beats in list order: ghost text accepted with Tab, four carets rename an alias (Alt+J), the profiler histogram fills, a JSON path is copied, the tab rail filters and pins, a result is exported to XLSX. The list marker follows the tour.
+- One tour (about 15 s), five beats in list order: ghost text accepted with Tab, four carets rename an alias (Alt+J), the profiler histogram fills, a JSON path is copied, the tab rail filters and pins. The list marker follows the tour.
 - Clicking a plug-in name plays only its demo and holds the last frame; its settings are one more click ("Settings" on the selected row). Up/Down arrows move the selection.
 - One accent (fur umber, lighter in dark themes); everything else is the platform theme. The demo uses the user's own editor font. No per-plug-in colours.
 - Shown once per Platypus version, never on every start; Help > Platypus Welcome reopens it. Skip (button, Esc, click) jumps to the final frame.
