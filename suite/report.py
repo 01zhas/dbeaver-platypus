@@ -16,6 +16,21 @@ print("| Scenario | Plugin | Tier | Result | Detail |\n|---|---|---|---|---|")
 for r in auto:
     s, d = res.get(r["id"], ("NOT RUN", ""))
     print(f"| {r['id']}: {r['scenario']} | {r['plugin']} | {r['tier']} | {s} | {d} |")
+# Results that are not catalogue rows: the plug-ins' own live suites replayed in the shared DBeaver (R-<plugin>-<test>).
+known = {r["id"] for r in rows}
+groups = {}
+for k, (st, d) in res.items():
+    if k not in known and k.startswith("R-"):
+        groups.setdefault(k.split("-")[1], []).append((k, st, d))
+if groups:
+    print("\n## Replayed suites (each plug-in's own scenarios, run inside the shared DBeaver)\n")
+    print("| Plugin | Scenarios | Pass | Fail |\n|---|---|---|---|")
+    for pl, items in sorted(groups.items()):
+        print(f"| {pl} | {len(items)} | {sum(1 for i in items if i[1]=='PASS')} | {sum(1 for i in items if i[1]=='FAIL')} |")
+    for pl, items in sorted(groups.items()):
+        for k, st, d in items:
+            if st == "FAIL":
+                print(f"\n- FAIL {k}: {d}")
 print("\n## Not covered yet\n\n| Scenario | Plugin | Tier |\n|---|---|---|")
 for r in gap:
     print(f"| {r['id']}: {r['scenario']} | {r['plugin']} | {r['tier']} |")

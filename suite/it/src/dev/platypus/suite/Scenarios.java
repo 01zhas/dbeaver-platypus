@@ -64,6 +64,7 @@ final class Scenarios {
             run("X-MC-WRAP-IN-SQL", this::multiCaretWrap);
             run("X-SGT-IN-EDITOR-STILL-TYPES", this::typeAfterMulticaret);
             run("X-WT-SEES-SCRIPT", this::verticalTabsSeesScript);
+            actions();
             run("X-NO-LOG-ERRORS", this::noLogErrors);
         } catch (Throwable t) {
             rows.add("X-HARNESS\tFAIL\t" + t);
@@ -73,13 +74,36 @@ final class Scenarios {
         }
     }
 
+    /** User actions on a live PostgreSQL (suite/dp-seed.py); skipped when the runner seeded no connection. */
+    private void actions() {
+        if (System.getenv("PLATYPUS_SUITE_DB") == null) {
+            return;
+        }
+        page.getWorkbenchWindow().getShell().setMaximized(true); // like a user's window; the default Xvfb window is small
+        Actions a = new Actions(page);
+        run("X-DB-RUN-QUERY", () -> { a.open("sales.sql"); return a.run(200); });
+        run("X-DP-SUMMARY", a::dpSummary);
+        run("X-DP-METRICS-TAB", () -> a.dpTab("Metrics"));
+        run("X-DP-DASHBOARD-ADD-QUERY", a::dashboardAddQuery);
+        run("X-JT-TREE", () -> { a.open("json.sql"); a.run(1); return a.jsonTree(); });
+        run("X-SGT-GHOST-TYPING", () -> { a.open("blank.sql"); return a.ghostTyping("select * from dp_sa", "les"); });
+        run("X-SE-EVERYTHING", () -> a.everything("dp_sal", "dp_sales"));
+        run("X-MC-REAL-KEYS", a::multiCaretKeys);
+        run("X-DP-CHART-TAB", () -> { a.open("sales.sql"); a.run(200); a.dpSummary(); return a.dpTab("Chart"); }); // last: loads the AWT chart library
+    }
+
     private void run(String id, Callable<String> c) {
+        String only = System.getenv("PLATYPUS_SUITE_ONLY");
+        if (only != null && !only.isEmpty() && !id.matches(only) && !id.startsWith("X-DB-RUN") && !id.startsWith("X-EDITOR")) {
+            return;
+        }
         try {
             String detail = c.call();
             rows.add(id + (detail == null ? "\tFAIL\tcondition not met" : "\tPASS\t" + detail));
         } catch (Throwable t) {
             rows.add(id + "\tFAIL\t" + t.toString().replace('\t', ' ').replace('\n', ' '));
         }
+        write();
         pump();
     }
 

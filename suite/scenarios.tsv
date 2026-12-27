@@ -21,15 +21,20 @@ X-EDITOR-OPEN	ALL	live	SQL script opens in the SQL editor with all plug-ins load
 X-MC-WRAP-IN-SQL	MC	live	Multi-Caret: select next x2 + wrap in parentheses edits the real SQL editor text	auto
 X-SGT-IN-EDITOR-STILL-TYPES	SGT+MC	live	Editor stays responsive after Multi-Caret edits with Ghost attached	auto
 X-WT-SEES-SCRIPT	WT+SGT	live	Vertical Tabs view alive with a script open beside it	auto
+X-DB-RUN-QUERY	ALL	live	Open a script bound to PostgreSQL and run it: result rows arrive (connect included)	auto
+X-DP-SUMMARY	DP	live	Data Profiler panel opens on the result and Summary lists the grid columns	auto
+X-DP-CHART-TAB	DP	live	Data Profiler Chart tab shows content	auto
+X-DP-METRICS-TAB	DP	live	Data Profiler Metrics tab shows content	auto
+X-DP-DASHBOARD-ADD-QUERY	DP	live	Add query to dashboard: new dashboard, widget dialog, dashboard editor opens	auto
+X-JT-TREE	JT	live	JSON cell: JSON Tools panel shows the value as a tree	auto
+X-SGT-GHOST-TYPING	SGT	live	Typing with real key presses on a live database: Ghost offers a suggestion (inline or list)	auto
+X-SE-EVERYTHING	SGT	live	Everything: double Shift opens the popup, typing a table name finds it	auto
+X-MC-REAL-KEYS	MC	live	Multi-Caret with real key bindings: Ctrl+Shift+Alt+D twice, typing replaces all three words	auto
 X-NO-LOG-ERRORS	ALL	live	No error entries from any suite bundle in the DBeaver log during the run	auto
-G-WT-LIFECYCLE	WT	live	Tabs state across restart, folder close, corrupt state file, bench (WT itest phases main/restart/closefolder/closerestart/corrupt/bench)	gap
-G-SGT-COMPLETE-TYPING	SGT	live	Ghost suggestion appears while typing in the live editor on a connected database	gap
 G-SGT-STARROCKS	SGT	live	Completion on StarRocks with Open separate connection, delayed network	gap
-G-DP-PROFILE-RUN	DP	live	Run a query, open Data Profiler panel, profile a column, chart renders	gap
-G-DP-DASHBOARD	DP	live	Save a query as a dashboard widget, reopen the dashboard tab	gap
-G-JT-PANEL-TREE	JT	live	JSON cell shows the tree, search by path, copy path	gap
-G-MC-KEYS	MC	live	Real key bindings (Ctrl+D etc.) drive multi-caret through SWT events	gap
 G-CROSS-WT-SGT	WT+SGT	live	New script in Vertical Tabs gets Ghost suggestions; rename keeps Ghost history	gap
 G-CROSS-DP-JT	DP+JT	live	A JSON column opens in JT panel and profiles in DP without clashing on the result panel	gap
 G-PLATYPUS-CHANNEL	ALL	live	Install from the published Platypus update site (needs a published site, issue 11)	gap
 G-WINDOWS	ALL	live	Same live run on Windows DBeaver 26.3.1 (CI matrix)	gap
+G-DP-ITEST-STALE	DP	live	Data Profiler's own live suite (itest/) targets the pre-redesign panel (Setup/Run buttons): 5 of 27 pass, see the issue; run with REPLAY_ONLY=dp	gap
+G-PORTABLE-ZIP	ALL	live	The finished Portable ZIP (ZIP_REPO mode) passes the live tier; run per release	gap
