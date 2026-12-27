@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin>
+  <extension point="org.eclipse.ui.startup">
+    <startup class="dev.olzhas.dblite.LiteStartup"/>
+  </extension>
+  <extension point="org.eclipse.ui.preferencePages">
+    <page id="dev.olzhas.dblite.profile" name="DBeaver Lite" class="dev.olzhas.dblite.ProfilePage"/>
+  </extension>
+</plugin>

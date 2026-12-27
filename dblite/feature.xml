@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feature id="dev.olzhas.dblite.feature" label="DBeaver Lite (performance)" version="1.2.0.qualifier" provider-name="01zhas">
+  <description>Idle garbage collection against false "file too large" warnings, an optional performance profile for result sets and large scripts, optional freeze diagnostics.</description>
+  <license url="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</license>
+  <plugin id="dev.olzhas.dblite" download-size="0" install-size="0" version="1.2.0.qualifier" unpack="false"/>
+</feature>
