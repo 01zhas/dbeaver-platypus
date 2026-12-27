@@ -5,7 +5,7 @@ final class Suite {
     /** bundle id, name, tagline, keys, accent RGB, preference page to open (or null), switchable by "enabled" */
     record Item(String bundle, String name, String tagline, String keys, int rgb, String page, boolean switchable) { }
 
-    static final Item[] ITEMS = {
+    private static final Item[] ALL = {
         new Item("dev.sqlghost.dbeaver", "SQL Ghost Text", "Finishes your SQL as grey text. Tab accepts.",
             "Tab accept  ·  → one token  ·  Esc dismiss", 0, "dev.sqlghost.preferences", false),
         new Item("dev.multicaret.dbeaver", "Multi-Caret", "Edit many places at once. Alt+J: next match.",
@@ -16,7 +16,24 @@ final class Suite {
             "Result panel  ›  JSON Tree", 0, null, true),
         new Item("com.abapblog.verticaltabs", "Workspace Tabs", "All open scripts in one searchable list.",
             "Window  ›  Show View  ›  Workspace Tabs", 0, null, false),
+        new Item("dev.olzhas.dblite", "DBeaver Lite", "Keeps DBeaver smooth on big results and long scripts.",
+            "Preferences  ›  DBeaver Lite  ›  Apply profile", 0, "dev.olzhas.dblite.profile", false),
     };
+
+    /** The plug-ins that are installed (all of them when run stand-alone, for the preview). */
+    static final Item[] ITEMS = installed();
+
+    private static Item[] installed() {
+        try {
+            if (org.eclipse.core.runtime.Platform.isRunning()) {
+                return java.util.Arrays.stream(ALL).filter(i -> org.eclipse.core.runtime.Platform.getBundle(i.bundle()) != null)
+                    .toArray(Item[]::new);
+            }
+        } catch (Throwable e) {
+            // no OSGi: preview
+        }
+        return ALL;
+    }
 
 
     static final String[] NEWS = {

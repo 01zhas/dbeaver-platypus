@@ -29,6 +29,7 @@ public final class PlatypusPreferences extends PreferencePage implements IWorkbe
         {"com.abapblog.verticaltabs", "Workspace Tabs", "", "Window > Show View > Workspace Tabs; no off switch yet: Help > Installed Software > Uninstall"},
         {"dev.multicaret.dbeaver", "Multi-Caret", "y", "Keys: Preferences > Keys > Multi-Caret"},
         {"dev.jsontools.dbeaver", "JSON Tools", "y", "Result panel JSON Tree"},
+        {"dev.olzhas.dblite", "DBeaver Lite", "", "Preferences > DBeaver Lite (Apply profile / Restore)"},
     };
     private final Button[] boxes = new Button[SUITE.length];
     private Button welcome, animate, status;
@@ -93,6 +94,9 @@ public final class PlatypusPreferences extends PreferencePage implements IWorkbe
         for (int i = 0; i < SUITE.length; i++) {
             String[] s = SUITE[i];
             Bundle b = Platform.getBundle(s[0]);
+            if (b == null && s[0].equals("dev.olzhas.dblite")) {
+                continue; // optional plug-in, listed only when installed
+            }
             String state = b == null ? "not installed" : "installed " + b.getVersion();
             String title = s[1] + "  (" + state + ")";
             if (s[2].isEmpty()) {

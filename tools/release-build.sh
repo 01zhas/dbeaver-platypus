@@ -51,4 +51,6 @@ done < packaging/dependencies.lock)
 (cd "$W/dbeaver-sql-autocomplete" && rm -f build/sql-ghost-text-*-p2.zip && bash build.sh >/dev/null && python3 packaging/package.py >/dev/null)
 unzip -q "$W"/dbeaver-sql-autocomplete/build/sql-ghost-text-*-p2.zip -d "$SGT"
 (cd "$W/dbeaver-sql-autocomplete" && git checkout -q -- META-INF/MANIFEST.MF)
+# Optional, private build: DBLITE_DIR = directory with features/ and plugins/ of DBeaver Lite (not published, never set in CI).
+[ -n "${DBLITE_DIR:-}" ] && EXTRA="$EXTRA $DBLITE_DIR"
 EXTRA_SRC="$EXTRA" bash tools/portable.sh "$SGT"
