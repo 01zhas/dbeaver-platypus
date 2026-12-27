@@ -51,4 +51,7 @@ done < packaging/dependencies.lock)
 (cd "$W/dbeaver-sql-autocomplete" && rm -f build/sql-ghost-text-*-p2.zip && bash build.sh >/dev/null && python3 packaging/package.py >/dev/null)
 unzip -q "$W"/dbeaver-sql-autocomplete/build/sql-ghost-text-*-p2.zip -d "$SGT"
 (cd "$W/dbeaver-sql-autocomplete" && git checkout -q -- META-INF/MANIFEST.MF)
+# DBeaver Lite lives in dblite/ of this repository.
+bash tools/dblite.sh "$W/dblite" "$QUALIFIER"
+EXTRA="$EXTRA $W/dblite"
 EXTRA_SRC="$EXTRA" bash tools/portable.sh "$SGT"

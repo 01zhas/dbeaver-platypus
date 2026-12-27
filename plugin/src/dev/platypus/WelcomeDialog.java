@@ -75,7 +75,7 @@ final class WelcomeDialog {
     private WelcomeDialog(Shell parent) {
         Motion.probeAsync();
         shell = new Shell(parent, SWT.SHELL_TRIM);
-        shell.setText("Welcome to Platypus");
+        shell.setText(Prefs.version().isEmpty() ? "Welcome to Platypus" : "Welcome to Platypus " + Prefs.version());
         Display d = shell.getDisplay();
         bg = rgb(shell.getBackground());
         fg = rgb(shell.getForeground());
@@ -130,6 +130,8 @@ final class WelcomeDialog {
             }
             if (h >= 0 && h == selected && settingsX >= 0 && e.x >= settingsX && e.y < ROWS_Y + h * ROW + 18) {
                 openSettings(h);
+            } else if (h >= Suite.DEMOS) {
+                openSettings(h);   // no demo for this plug-in: its settings page directly
             } else if (h >= 0) {
                 play(h);   // show what this plug-in does; settings are one click further, on the selected row
             } else if (!finished && e.x > stageX()) {
@@ -138,7 +140,7 @@ final class WelcomeDialog {
         });
         canvas.addListener(SWT.KeyDown, e -> {
             if (e.keyCode == SWT.ARROW_DOWN || e.keyCode == SWT.ARROW_UP) {
-                int n = Suite.ITEMS.length, cur = selected < 0 ? (e.keyCode == SWT.ARROW_DOWN ? -1 : 0) : selected;
+                int n = Math.min(Suite.ITEMS.length, Suite.DEMOS), cur = selected < 0 ? (e.keyCode == SWT.ARROW_DOWN ? -1 : 0) : selected;
                 play((cur + (e.keyCode == SWT.ARROW_DOWN ? 1 : n - 1)) % n);
             }
         });
@@ -453,6 +455,13 @@ final class WelcomeDialog {
         gc.setFont(title);
         gc.setForeground(col(fg));
         text(gc, "Platypus", LEFT, 28);
+        if (!Prefs.version().isEmpty()) {
+            int w = gc.textExtent("Platypus").x;
+            gc.setFont(body);
+            gc.setForeground(col(muted));
+            text(gc, "v" + Prefs.version(), LEFT + w + 10, 38);
+            gc.setFont(title);
+        }
         gc.setFont(body);
         gc.setForeground(col(muted));
         int y = 66;
