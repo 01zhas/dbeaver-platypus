@@ -24,5 +24,8 @@ Other variables: `UNIT_DBEAVER_DIR` (unit tier on 26.2.4: with 26.3.1 jars two u
 
 Notes: the run needs a few minutes (builds five repositories, one DBeaver start). As root, Ghost's one write-failure test cannot fail (the OS ignores read-only directories); it is reported as skipped. SQL Focus is not part of the suite.
 
+## Update keeps the saved lists (optional)
+`suite/upgrade-lists.sh <old-ghost.jar> <new-ghost.jar>`: a MySQL or MariaDB with `acc` (1000+ tables) behind a delay proxy, four DBeaver starts (old jar fills Ghost's saved table lists, new jar restarts, runs `CREATE TABLE`, restarts again). Fails when a CREATE deletes the saved lists (Ghost 1.2.0) and passes with PR 262.
+
 ## StarRocks (optional)
 `bash suite/sr-setup.sh` starts a real StarRocks 3.3 (no Docker). Then `SR_PORT=9030 SR_JAR=<starrocks-connector-j-1.1.2.jar> bash suite/run.sh live` adds a StarRocks connection with "Open separate connection" and the scenario `X-SGT-STARROCKS`. The delayed-network variant is not covered yet.
