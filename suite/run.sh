@@ -125,12 +125,15 @@ live() {
   local dbenv=()
   if pg_isready -q -h dpdb 2>/dev/null; then
     python3 -I "$HERE/dp-seed.py" "$WS/General"; dbenv=(PLATYPUS_SUITE_DB=1)
+    [ -n "${SR_PORT:-}" ] && dbenv+=(PLATYPUS_SUITE_SR=1)
     [ -n "${DRIVER_CACHE:-}" ] && { mkdir -p "$W/.local/share/DBeaverData/drivers/maven"; cp -R "$DRIVER_CACHE/." "$W/.local/share/DBeaverData/drivers/maven/"; }
   else echo "no PostgreSQL at dpdb:5432 (suite/pg-setup.sh): the user-action scenarios are skipped"; fi
   ( while :; do w=$(xdotool search --name "Driver settings" 2>/dev/null | head -1); [ -n "$w" ] && xdotool windowactivate "$w" key Return; sleep 2; done ) & local dw=$!
   ( sleep $(( ${LIVE_TIMEOUT:-420} - 8 )); scrot -o "$OUT/live-timeout.png" 2>/dev/null ) & local sw=$!
   env PLATYPUS_SUITE_OUT="$(p "$OUT")" PLATYPUS_SUITE_ONLY="${ONLY:-}" "${dbenv[@]}" timeout "${LIVE_TIMEOUT:-420}" "$GUI" -nosplash -data "$(p "$WS")" -consoleLog >"$OUT/live-dbeaver.log" 2>&1
   kill $dw $sw 2>/dev/null; stop_x
+  # DRIVER_CACHE_OUT=<dir>: keep the JDBC drivers DBeaver downloaded, to pass as DRIVER_CACHE to the next run (driver classes load only after a restart)
+  [ -n "${DRIVER_CACHE_OUT:-}" ] && mkdir -p "$DRIVER_CACHE_OUT" && cp -R "$W/.local/share/DBeaverData/drivers/maven/." "$DRIVER_CACHE_OUT/" 2>/dev/null
   [ -f "$OUT/live.tsv" ] || printf 'L-RUN\tFAIL\tno result file; see live-dbeaver.log\n' >"$OUT/live.tsv"
 }
 

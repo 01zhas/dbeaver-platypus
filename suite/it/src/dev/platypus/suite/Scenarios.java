@@ -87,6 +87,12 @@ final class Scenarios {
         run("X-DP-DASHBOARD-ADD-QUERY", a::dashboardAddQuery);
         run("X-JT-TREE", () -> { a.open("json.sql"); a.run(1); return a.jsonTree(); });
         run("X-SGT-GHOST-TYPING", () -> { a.open("blank.sql"); return a.ghostTyping("select * from dp_sa", "les"); });
+        if (System.getenv("PLATYPUS_SUITE_SR") != null) {
+            // StarRocks with a separate editor connection: connect by running a query, then Ghost must know the schema
+            run("X-SGT-STARROCKS", () -> { a.open("sr.sql"); a.run(1); a.open("sr-blank.sql"); return a.ghostTyping("select * from sr_or", "ders"); });
+        }
+        run("X-CROSS-DP-JT", () -> { a.open("json.sql"); a.run(1); return a.jsonThenProfile(); });
+        run("X-CROSS-WT-SGT", a::scriptInFolderGetsGhost);
         run("X-SE-EVERYTHING", () -> a.everything("dp_sal", "dp_sales"));
         run("X-MC-REAL-KEYS", a::multiCaretKeys);
         run("X-DP-CHART-TAB", () -> { a.open("sales.sql"); a.run(200); a.dpSummary(); return a.dpTab("Chart"); }); // last: loads the AWT chart library

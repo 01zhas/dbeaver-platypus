@@ -22,3 +22,24 @@ meta = json.load(open(f"{p}/.dbeaver/project-metadata.json"))
 for n in extra:
     meta["resources"][f"Scripts/{n}"] = {"default-datasource": "dp-it"}
 json.dump(meta, open(f"{p}/.dbeaver/project-metadata.json", "w"), indent=1)
+
+# Optional StarRocks (SR_HOST:SR_PORT, database dp; suite/sr-setup.sh): connection sr-it with "Open separate connection" on, like Olzhas's.
+import os
+if os.environ.get("SR_PORT"):
+    d = json.load(open(f"{p}/.dbeaver/data-sources.json"))
+    d["connections"]["sr-it"] = {"provider": "starrocks", "driver": "starrocks", "name": "Isolated StarRocks", "save-password": True,
+        "custom-properties": {"database.editor.separate.connection": "true"},
+        "configuration": {"host": os.environ.get("SR_HOST", "127.0.0.1"), "port": os.environ["SR_PORT"], "database": "dp",
+                          "configurationType": "MANUAL", "type": "dev", "auth-model": "native", "user": "root"}}
+    json.dump(d, open(f"{p}/.dbeaver/data-sources.json", "w"), indent=1)
+    jar = os.environ.get("SR_JAR")  # the connector jar from Maven Central; DBeaver's own download needs gnu.org for the licence text, which CI-like sandboxes may block
+    if jar:
+        cfg = os.path.join(p, "..", ".metadata", ".config"); os.makedirs(cfg, exist_ok=True)
+        open(os.path.join(cfg, "drivers.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?><drivers><provider id="starrocks"><driver id="starrocks" custom="false">'
+            f'<library path="{jar}" custom="true"/></driver></provider></drivers>')
+    open(f"{p}/Scripts/sr.sql", "w").write("select 1")
+    open(f"{p}/Scripts/sr-blank.sql", "w").write("")
+    meta = json.load(open(f"{p}/.dbeaver/project-metadata.json"))
+    for n in ("sr.sql", "sr-blank.sql"):
+        meta["resources"][f"Scripts/{n}"] = {"default-datasource": "sr-it"}
+    json.dump(meta, open(f"{p}/.dbeaver/project-metadata.json", "w"), indent=1)

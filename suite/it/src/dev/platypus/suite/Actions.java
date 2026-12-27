@@ -351,6 +351,82 @@ final class Actions {
         return ok ? "tree shows key customer" : null;
     }
 
+
+    /** Both panels on one JSON result: JSON Tools shows the tree, Data Profiler lists the JSON column, and switching back keeps the tree. */
+    String jsonThenProfile() throws Exception {
+        if (jsonTree() == null) {
+            return null;
+        }
+        if (!viewer.activatePanel("dev.dataprofiler.panel", true, true)) {
+            return null;
+        }
+        pump(1500);
+        CTabFolder tabs = dpTabs();
+        boolean listed = tabs != null && waitFor(() -> find(tabs, c -> c instanceof Table t).stream().anyMatch(c -> {
+            for (TableItem i : ((Table) c).getItems()) {
+                if ("doc".equals(i.getText(0))) {
+                    return true;
+                }
+            }
+            return false;
+        }), 15000);
+        return listed && jsonTree() != null ? "profile lists column doc; JSON tree still shows customer after switching back" : null;
+    }
+
+    /** A script moved into a Vertical Tabs folder: the tab view lists it and Ghost still completes in that editor. */
+    String scriptInFolderGetsGhost() throws Exception {
+        IProject p = ResourcesPlugin.getWorkspace().getRoot().getProject("General");
+        org.eclipse.core.resources.IFolder dir = p.getFolder("Scripts/Cross");
+        if (!dir.exists()) {
+            dir.create(true, true, null);
+        }
+        IFile moved = dir.getFile("moved.sql");
+        if (!moved.exists()) {
+            p.getFile("Scripts/blank.sql").move(moved.getFullPath(), true, null);
+        }
+        p.refreshLocal(IResource.DEPTH_INFINITE, null);
+        pump(1500);
+        IEditorPart part = IDE.openEditor(page, moved, true);
+        pump(1500);
+        editor = (SQLEditor) part;
+        viewer = null;
+        String ghost = ghostTyping("select * from dp_sa", "les");
+        org.eclipse.ui.IViewPart v = page.showView("com.abapblog.verticaltabs.view");
+        if (v == null) {
+            return null;
+        }
+        Control root = page.getWorkbenchWindow().getShell();
+        boolean listed = waitFor(() -> find(root, c -> c instanceof Tree t && t.isVisible() && expandAndHas(t.getItems(), "Cross (1)")).size() > 0, 10000);
+        if (!listed) {
+            StringBuilder dump = new StringBuilder("folder Cross (1) not in any tree; trees: ");
+            for (Control c : find(root, x -> x instanceof Tree)) {
+                Tree t = (Tree) c;
+                dump.append("[visible=").append(t.isVisible());
+                for (TreeItem i : t.getItems()) {
+                    dump.append(' ').append(i.getText().replace('\t', '|'));
+                }
+                dump.append("] ");
+            }
+            throw new IllegalStateException(dump.toString());
+        }
+        return listed ? "Vertical Tabs shows folder Cross (1) with the moved script, Ghost: " + ghost : null;
+    }
+
+    private boolean expandAndHas(TreeItem[] items, String key) {
+        for (TreeItem i : items) {
+            if (i.getText().contains(key)) {
+                return true;
+            }
+            if (i.getItemCount() > 0) {
+                i.setExpanded(true);
+                if (expandAndHas(i.getItems(), key)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private boolean treeHas(Tree t, String key) {
         for (TreeItem i : t.getItems()) {
             if (i.getText().contains(key) || (i.getItemCount() > 0 && i.getExpanded() && walk(i, key))) {

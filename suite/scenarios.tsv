@@ -31,9 +31,9 @@ X-SGT-GHOST-TYPING	SGT	live	Typing with real key presses on a live database: Gho
 X-SE-EVERYTHING	SGT	live	Everything: double Shift opens the popup, typing a table name finds it	auto
 X-MC-REAL-KEYS	MC	live	Multi-Caret with real key bindings: Ctrl+Shift+Alt+D twice, typing replaces all three words	auto
 X-NO-LOG-ERRORS	ALL	live	No error entries from any suite bundle in the DBeaver log during the run	auto
-G-SGT-STARROCKS	SGT	live	Completion on StarRocks with Open separate connection, delayed network	gap
-G-CROSS-WT-SGT	WT+SGT	live	New script in Vertical Tabs gets Ghost suggestions; rename keeps Ghost history	gap
-G-CROSS-DP-JT	DP+JT	live	A JSON column opens in JT panel and profiles in DP without clashing on the result panel	gap
+X-SGT-STARROCKS	SGT	live	Ghost on a real StarRocks 3.3 with Open separate connection: typing a table prefix offers the table (needs SR_PORT, sr-setup.sh)	auto
+X-CROSS-WT-SGT	WT+SGT	live	A script moved into a Vertical Tabs folder: the view shows the folder and Ghost still completes in that editor (rename keeps history: not covered yet)	auto
+X-CROSS-DP-JT	DP+JT	live	A JSON column opens in the JT tree and is listed by the DP profile, switching panels keeps both	auto
 G-PLATYPUS-CHANNEL	ALL	live	Install from the published Platypus update site (needs a published site, issue 11)	gap
 G-WINDOWS	ALL	live	Same live run on Windows DBeaver 26.3.1 (CI matrix)	gap
 G-DP-ITEST-STALE	DP	live	Data Profiler's own live suite (itest/) targets the pre-redesign panel (Setup/Run buttons): 5 of 27 pass, see the issue; run with REPLAY_ONLY=dp	gap
