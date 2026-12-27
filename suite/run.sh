@@ -25,6 +25,8 @@ log() { printf '==> %s\n' "$*"; }
 # information does not match" (Workspace Tabs 35 tests, Ghost standard). UNIT_DBEAVER_DIR (default DBEAVER_DIR) lets the unit tier use 26.2.4.
 unit() {
   : >"$OUT/unit.tsv"
+  local _dd=$DBEAVER_DIR _dp=${DBEAVER_PLUGIN_DIR:-}   # the override must not leak into the live and replay tiers
+  trap 'DBEAVER_DIR=$_dd; if [ -n "$_dp" ]; then DBEAVER_PLUGIN_DIR=$_dp; else unset DBEAVER_PLUGIN_DIR; fi; trap - RETURN' RETURN
   export DBEAVER_DIR=${UNIT_DBEAVER_DIR:-$DBEAVER_DIR} DBEAVER_PLUGIN_DIR=${UNIT_DBEAVER_DIR:-$DBEAVER_DIR}/plugins
   one() { # id dir command...
     local id=$1 dir=$2; shift 2
@@ -123,11 +125,13 @@ live() {
   add_bundle dev.platypus.suite.it 1.0.0 "$HERE/it/META-INF-MANIFEST.MF" "$HERE/it/plugin.xml" "$W/itc"
   rm -f "$OUT/live.tsv"; log "live DBeaver under Xvfb"; start_x
   local dbenv=()
-  if pg_isready -q -h dpdb 2>/dev/null; then
+  local pg=0; pg_isready -q -h dpdb 2>/dev/null && pg=1
+  if [ $pg = 1 ] || [ -n "${SR_PORT:-}" ]; then
     python3 -I "$HERE/dp-seed.py" "$WS/General"; dbenv=(PLATYPUS_SUITE_DB=1)
     [ -n "${SR_PORT:-}" ] && dbenv+=(PLATYPUS_SUITE_SR=1)
+    [ $pg = 1 ] || dbenv+=(PLATYPUS_SUITE_NOPG=1)
     [ -n "${DRIVER_CACHE:-}" ] && { mkdir -p "$W/.local/share/DBeaverData/drivers/maven"; cp -R "$DRIVER_CACHE/." "$W/.local/share/DBeaverData/drivers/maven/"; }
-  else echo "no PostgreSQL at dpdb:5432 (suite/pg-setup.sh): the user-action scenarios are skipped"; fi
+  else echo "no PostgreSQL at dpdb:5432 (suite/pg-setup.sh) and no SR_PORT: the user-action scenarios are skipped"; fi
   ( while :; do w=$(xdotool search --name "Driver settings" 2>/dev/null | head -1); [ -n "$w" ] && xdotool windowactivate "$w" key Return; sleep 2; done ) & local dw=$!
   ( sleep $(( ${LIVE_TIMEOUT:-420} - 8 )); scrot -o "$OUT/live-timeout.png" 2>/dev/null ) & local sw=$!
   env PLATYPUS_SUITE_OUT="$(p "$OUT")" PLATYPUS_SUITE_ONLY="${ONLY:-}" "${dbenv[@]}" timeout "${LIVE_TIMEOUT:-420}" "$GUI" -nosplash -data "$(p "$WS")" -consoleLog >"$OUT/live-dbeaver.log" 2>&1

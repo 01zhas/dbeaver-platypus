@@ -81,6 +81,10 @@ final class Scenarios {
         }
         page.getWorkbenchWindow().getShell().setMaximized(true); // like a user's window; the default Xvfb window is small
         Actions a = new Actions(page);
+        if (System.getenv("PLATYPUS_SUITE_NOPG") != null) { // StarRocks-only setup: no PostgreSQL scenarios
+            run("X-SGT-STARROCKS", () -> { a.open("sr.sql"); a.run(1); a.open("sr-blank.sql"); return a.ghostTyping("select * from sr_or", "ders"); });
+            return;
+        }
         run("X-DB-RUN-QUERY", () -> { a.open("sales.sql"); return a.run(200); });
         run("X-DP-SUMMARY", a::dpSummary);
         run("X-DP-METRICS-TAB", () -> a.dpTab("Metrics"));
