@@ -3,6 +3,11 @@ name: Suite
 # Manual or weekly, because it builds five repositories; it never publishes anything.
 on:
   workflow_dispatch:
+    inputs:
+      zip_url:
+        description: 'Finished Portable ZIP (release asset URL) to install and run the live tier on; empty = skip'
+        required: false
+        default: ''
   schedule:
     - cron: '0 5 * * 1'
 permissions:
@@ -90,3 +95,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: suite-out-windows, path: out }
+  zip:
+    # The finished Portable ZIP (a p2 repository) installed into a clean DBeaver 26.3.1, then the same live scenarios.
+    if: ${{ github.event.inputs.zip_url != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - name: Tools and the ZIP
+        env: { ZIP_URL: '${{ github.event.inputs.zip_url }}' }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgtk-3-0 python3 xdotool openbox scrot
+          curl -fsSL https://github.com/dbeaver/dbeaver/releases/download/26.3.1/dbeaver-ce-26.3.1-linux-x86_64.tar.gz | tar xz -C "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/zip" && curl -fsSL "$ZIP_URL" -o "$RUNNER_TEMP/p.zip" && unzip -q "$RUNNER_TEMP/p.zip" -d "$RUNNER_TEMP/zip"
+      - name: Live tier on the ZIP
+        run: |
+          # suite/run.sh also looks for the other repositories only when it builds; ZIP mode does not
+          DBEAVER_DIR=$RUNNER_TEMP/dbeaver ZIP_REPO=$RUNNER_TEMP/zip OUT=$PWD/out bash suite/run.sh live
+      - name: Coverage report
+        if: always()
+        run: cat out/coverage.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: suite-out-zip, path: out }
