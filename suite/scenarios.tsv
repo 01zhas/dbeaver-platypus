@@ -38,3 +38,4 @@ G-PLATYPUS-CHANNEL	ALL	live	Install from the published Platypus update site (nee
 G-WINDOWS	ALL	live	Same live run on Windows DBeaver 26.3.1 (CI matrix)	gap
 G-DP-ITEST-STALE	DP	live	Data Profiler's own live suite (itest/) targets the pre-redesign panel (Setup/Run buttons): 5 of 27 pass, see the issue; run with REPLAY_ONLY=dp	gap
 G-PORTABLE-ZIP	ALL	live	The finished Portable ZIP (ZIP_REPO mode) passes the live tier; run per release	gap
+L-SGT-UPGRADE-LISTS	SGT	live	Update keeps Ghost saved table lists: old jar fills them, new jar restarts, CREATE TABLE runs, lists seed the next lookup (own script suite/upgrade-lists.sh, needs MySQL/MariaDB)	auto
