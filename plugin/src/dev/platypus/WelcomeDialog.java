@@ -75,7 +75,7 @@ final class WelcomeDialog {
     private WelcomeDialog(Shell parent) {
         Motion.probeAsync();
         shell = new Shell(parent, SWT.SHELL_TRIM);
-        shell.setText("Welcome to Platypus");
+        shell.setText(Prefs.version().isEmpty() ? "Welcome to Platypus" : "Welcome to Platypus " + Prefs.version());
         Display d = shell.getDisplay();
         bg = rgb(shell.getBackground());
         fg = rgb(shell.getForeground());
@@ -453,6 +453,13 @@ final class WelcomeDialog {
         gc.setFont(title);
         gc.setForeground(col(fg));
         text(gc, "Platypus", LEFT, 28);
+        if (!Prefs.version().isEmpty()) {
+            int w = gc.textExtent("Platypus").x;
+            gc.setFont(body);
+            gc.setForeground(col(muted));
+            text(gc, "v" + Prefs.version(), LEFT + w + 10, 38);
+            gc.setFont(title);
+        }
         gc.setFont(body);
         gc.setForeground(col(muted));
         int y = 66;

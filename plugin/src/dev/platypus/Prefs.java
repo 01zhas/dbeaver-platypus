@@ -11,6 +11,20 @@ final class Prefs {
     static final String STATUS = "status.show";
     static final String ANIMATE = "welcome.animate";
 
+    /** Installed Platypus version (major.minor.micro of the bundle), or "" when run stand-alone. */
+    static String version() {
+        try {
+            org.osgi.framework.Bundle b = org.eclipse.core.runtime.Platform.getBundle(NODE);
+            if (b == null) {
+                return "";
+            }
+            org.osgi.framework.Version v = b.getVersion();
+            return v.getMajor() + "." + v.getMinor() + "." + v.getMicro();
+        } catch (Throwable e) {
+            return ""; // no OSGi (stand-alone preview)
+        }
+    }
+
     static IEclipsePreferences node() {
         return InstanceScope.INSTANCE.getNode(NODE);
     }

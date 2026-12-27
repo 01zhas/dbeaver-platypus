@@ -65,6 +65,11 @@ public final class PlatypusPreferences extends PreferencePage implements IWorkbe
         cl.marginHeight = 0;
         cl.verticalSpacing = GAP;
         c.setLayout(cl);
+        String ver = Prefs.version();
+        if (!ver.isEmpty()) {
+            Label v = wrap(c, "Platypus " + ver, 0);
+            v.setFont(org.eclipse.jface.resource.JFaceResources.getBannerFont());
+        }
         wrap(c, "Plug-ins of the Platypus suite. Changes to \"Enabled\" apply at once; reopen the JSON Tree panel after changing it.", 0);
 
         Group start = new Group(c, SWT.NONE);
