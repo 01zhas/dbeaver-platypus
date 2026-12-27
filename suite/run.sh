@@ -179,7 +179,7 @@ replay_wt() {
 run_phases() { # id-prefix envvar outdir-var phases...   (phase file + done file protocol of the plug-ins' own suites)
   local env=$1 outdir=$2; shift 2
   # DBeaver asks once "Download driver files" before the first connect of a fresh profile: answer it like a user would.
-  ( for _ in $(seq 150); do w=$(xdotool search --name "Driver settings" 2>/dev/null | head -1); [ -n "$w" ] && { xdotool windowactivate "$w" key Return; break; }; sleep 2; done ) &
+  dialog_watch &
   local dw=$!
   for ph in "$@"; do
     echo "$ph" >"$outdir/phase"; rm -f "$outdir/it-$ph.done"
