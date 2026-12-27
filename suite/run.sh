@@ -119,7 +119,7 @@ stop_x() { [ $IS_WIN = 1 ] || kill $OB $XV 2>/dev/null; true; }
 # WITHOUT="DP JT": leave these plug-ins out (negative run: the scenarios of a missing plug-in must FAIL).
 live() {
   setup_app || return 1; trap 'rm -rf "$W"' RETURN
-  mkdir -p "$W/itc"; javac --release 21 -nowarn -proc:none -cp "${COMPILE_CP:-$A/plugins}/*" -d "$W/itc" $(find "$HERE/it/src" -name '*.java') 2>&1 | grep -v '^Picked'
+  mkdir -p "$W/itc"; javac --release 21 -nowarn -proc:none -cp "$(p "${COMPILE_CP:-$A/plugins}")/*" -d "$(p "$W/itc")" $(find "$HERE/it/src" -name '*.java') 2>&1 | grep -v '^Picked'
   add_bundle dev.platypus.suite.it 1.0.0 "$HERE/it/META-INF-MANIFEST.MF" "$HERE/it/plugin.xml" "$W/itc"
   rm -f "$OUT/live.tsv"; log "live DBeaver under Xvfb"; start_x
   local dbenv=()
