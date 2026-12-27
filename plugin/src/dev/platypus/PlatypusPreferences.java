@@ -29,7 +29,6 @@ public final class PlatypusPreferences extends PreferencePage implements IWorkbe
         {"com.abapblog.verticaltabs", "Workspace Tabs", "", "Window > Show View > Workspace Tabs; no off switch yet: Help > Installed Software > Uninstall"},
         {"dev.multicaret.dbeaver", "Multi-Caret", "y", "Keys: Preferences > Keys > Multi-Caret"},
         {"dev.jsontools.dbeaver", "JSON Tools", "y", "Result panel JSON Tree"},
-        {"org.jkiss.dbeaver.data.office", "Office Support (Excel)", "", "DBeaver's own extension: Export data > XLSX"},
     };
     private final Button[] boxes = new Button[SUITE.length];
     private Button welcome, animate, status;
