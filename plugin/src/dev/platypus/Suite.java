@@ -20,19 +20,23 @@ final class Suite {
             "Preferences  ›  DBeaver Lite  ›  Apply profile", 0, "dev.olzhas.dblite.profile", false),
     };
 
-    /** The plug-ins that are installed (all of them when run stand-alone, for the preview). */
-    static final Item[] ITEMS = installed();
+    /** Rows with a demo in the welcome timeline: the first DEMOS items of ALL, always listed (a missing one reads "Not installed"). */
+    static final int DEMOS = 5;
 
-    private static Item[] installed() {
+    /** The five demo rows, then the optional plug-ins that have no demo, listed only where installed (all of them in the preview). */
+    static final Item[] ITEMS = rows();
+
+    private static Item[] rows() {
+        boolean osgi = false;
         try {
-            if (org.eclipse.core.runtime.Platform.isRunning()) {
-                return java.util.Arrays.stream(ALL).filter(i -> org.eclipse.core.runtime.Platform.getBundle(i.bundle()) != null)
-                    .toArray(Item[]::new);
-            }
+            osgi = org.eclipse.core.runtime.Platform.isRunning();
         } catch (Throwable e) {
             // no OSGi: preview
         }
-        return ALL;
+        final boolean running = osgi;
+        return java.util.stream.IntStream.range(0, ALL.length)
+            .filter(i -> i < DEMOS || !running || org.eclipse.core.runtime.Platform.getBundle(ALL[i].bundle()) != null)
+            .mapToObj(i -> ALL[i]).toArray(Item[]::new);
     }
 
 

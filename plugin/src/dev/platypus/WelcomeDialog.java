@@ -130,6 +130,8 @@ final class WelcomeDialog {
             }
             if (h >= 0 && h == selected && settingsX >= 0 && e.x >= settingsX && e.y < ROWS_Y + h * ROW + 18) {
                 openSettings(h);
+            } else if (h >= Suite.DEMOS) {
+                openSettings(h);   // no demo for this plug-in: its settings page directly
             } else if (h >= 0) {
                 play(h);   // show what this plug-in does; settings are one click further, on the selected row
             } else if (!finished && e.x > stageX()) {
@@ -138,7 +140,7 @@ final class WelcomeDialog {
         });
         canvas.addListener(SWT.KeyDown, e -> {
             if (e.keyCode == SWT.ARROW_DOWN || e.keyCode == SWT.ARROW_UP) {
-                int n = Suite.ITEMS.length, cur = selected < 0 ? (e.keyCode == SWT.ARROW_DOWN ? -1 : 0) : selected;
+                int n = Math.min(Suite.ITEMS.length, Suite.DEMOS), cur = selected < 0 ? (e.keyCode == SWT.ARROW_DOWN ? -1 : 0) : selected;
                 play((cur + (e.keyCode == SWT.ARROW_DOWN ? 1 : n - 1)) % n);
             }
         });
