@@ -123,7 +123,6 @@ live() {
   env PLATYPUS_SUITE_OUT=$OUT PLATYPUS_SUITE_ONLY="${ONLY:-}" "${dbenv[@]}" timeout "${LIVE_TIMEOUT:-420}" "$A/dbeaver" -nosplash -data "$WS" -consoleLog >"$OUT/live-dbeaver.log" 2>&1
   kill $dw $sw 2>/dev/null; stop_x
   [ -f "$OUT/live.tsv" ] || printf 'L-RUN\tFAIL\tno result file; see live-dbeaver.log\n' >"$OUT/live.tsv"
-  cat "$OUT/live-install.tsv" "$OUT/live.tsv" >"$OUT/live-all.tsv"
 }
 
 # Replay: each plug-in's own real-DBeaver integration suite (its itest/ folder), run in the SAME DBeaver that has all
@@ -136,7 +135,6 @@ replay() {
   [ "$REPLAY_ONLY" != "${REPLAY_ONLY#*dp}" ] && pg_isready -q -h dpdb && replay_dp
   [ "$REPLAY_ONLY" != "${REPLAY_ONLY#*wt}" ] && replay_wt
   stop_x
-  cat "$OUT/replay.tsv" >>"$OUT/live-all.tsv" 2>/dev/null; true
 }
 
 # Answers the dialogs DBeaver shows to every fresh profile ("Download driver files", 26.3's "Choose file action" for -f).
@@ -196,11 +194,16 @@ replay_dp() {
   python3 -I "$HERE/itest-results.py" DP "$o" >>"$OUT/replay.tsv"
 }
 
+RC=0
 case $MODE in
-  unit) unit ;; live) live ;; replay) replay ;; all) unit; live; replay ;;
-  *) echo "usage: run.sh [unit|live|all]"; exit 2 ;;
+  unit) rm -f "$OUT/unit.tsv"; unit ;;
+  live) rm -f "$OUT"/live*.tsv; live || RC=1 ;;
+  replay) rm -f "$OUT"/live*.tsv "$OUT/replay.tsv"; replay || RC=1 ;;
+  all) rm -f "$OUT"/unit.tsv "$OUT"/live*.tsv "$OUT/replay.tsv"; unit; live || RC=1; replay || RC=1 ;;
+  *) echo "usage: run.sh [unit|live|replay|all]"; exit 2 ;;
 esac
-cat "$OUT"/unit.tsv "$OUT"/live-all.tsv 2>/dev/null >"$OUT/results.tsv"
+# live-install.tsv + live.tsv are written by live() on success and failure alike (a build or install failure is a FAIL row).
+cat "$OUT"/unit.tsv "$OUT"/live-install.tsv "$OUT"/live.tsv "$OUT"/replay.tsv 2>/dev/null >"$OUT/results.tsv"
 python3 "$HERE/report.py" "$HERE/scenarios.tsv" "$OUT/results.tsv" >"$OUT/coverage.md"
 cat "$OUT/coverage.md"
-! grep -q "	FAIL	" "$OUT/results.tsv"
+[ $RC = 0 ] && ! grep -q "	FAIL	" "$OUT/results.tsv"
