@@ -38,9 +38,50 @@ jobs:
         run: |
           export DBEAVER_DIR=$RUNNER_TEMP/dbeaver JUNIT_DIR=$RUNNER_TEMP/j SQLITE_JAR=$RUNNER_TEMP/j/sqlite-jdbc-3.49.1.0.jar
           bash dbeaver-platypus/suite/run.sh all
+      - name: Pack the p2 repositories for the Windows job
+        run: |
+          mkdir -p prebuilt/sgt
+          cp -r dbeaver-multi-caret/build/p2 prebuilt/mc; cp -r dbeaver-json-tools/build/p2 prebuilt/jt
+          cp -r dbeaver-data-profiler/build/p2 prebuilt/dp; cp -r dbeaver-workspace-tabs/build/p2 prebuilt/wt
+          unzip -q "$(ls -t dbeaver-sql-autocomplete/build/sql-ghost-text-*-p2.zip | head -1)" -d prebuilt/sgt
+      - uses: actions/upload-artifact@v4
+        with: { name: prebuilt-p2, path: prebuilt }
       - name: Coverage report
         if: always()
         run: cat dbeaver-platypus/suite/out/coverage.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: suite-out, path: dbeaver-platypus/suite/out }
+  windows:
+    # The same live tier on the platform Olzhas works on: Windows, DBeaver 26.3.1. No Xvfb, no xdotool: the runner has a desktop,
+    # so the scenarios that need real key presses or a database stay Linux-only (see the coverage report).
+    needs: suite
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: dbeaver-platypus }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/download-artifact@v4
+        with: { name: prebuilt-p2, path: prebuilt }
+      - name: DBeaver CE 26.3.1 for Windows
+        run: |
+          mkdir -p dl unpack
+          curl -fsSL -o dl/db.zip https://github.com/dbeaver/dbeaver/releases/download/26.3.1/dbeaver-ce-26.3.1-windows-x86_64.zip
+          (cd unpack && jar xf ../dl/db.zip)
+          ls unpack
+          echo "DBEAVER_DIR=$PWD/unpack/dbeaver" >> "$GITHUB_ENV"
+      - name: Live tier on Windows
+        run: |
+          export PREBUILT=$PWD/prebuilt OUT=$PWD/out
+          bash dbeaver-platypus/suite/run.sh live
+      - name: Coverage report
+        if: always()
+        run: cat out/coverage.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: suite-out-windows, path: out }
