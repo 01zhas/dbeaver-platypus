@@ -16,8 +16,6 @@ final class Suite {
             "Result panel  ›  JSON Tree", 0, null, true),
         new Item("com.abapblog.verticaltabs", "Workspace Tabs", "All open scripts in one searchable list.",
             "Window  ›  Show View  ›  Workspace Tabs", 0, null, false),
-        new Item("org.jkiss.dbeaver.data.office", "Office Support", "Excel export and import, built into DBeaver.",
-            "Export data  ›  XLSX", 0, null, false),
     };
 
 

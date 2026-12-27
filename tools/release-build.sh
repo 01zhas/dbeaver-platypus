@@ -2,7 +2,7 @@
 # Build the Portable release ZIP from the CURRENT default branches of the suite plug-ins (no update sites needed).
 #   DBEAVER_DIR=<unpacked DBeaver CE> tools/release-build.sh <workdir>
 # <workdir> must hold plain checkouts: dbeaver-multi-caret, dbeaver-json-tools, dbeaver-data-profiler, dbeaver-workspace-tabs, dbeaver-sql-autocomplete (develop).
-# SQL Ghost Text is built from the develop checkout dbeaver-sql-autocomplete; Office Support comes from dbeaver.io.
+# SQL Ghost Text is built from the develop checkout dbeaver-sql-autocomplete.
 # One qualifier (QUALIFIER, default now) is stamped on everything built here, so the ZIP is reproducible from the commits.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -51,4 +51,4 @@ done < packaging/dependencies.lock)
 (cd "$W/dbeaver-sql-autocomplete" && rm -f build/sql-ghost-text-*-p2.zip && bash build.sh >/dev/null && python3 packaging/package.py >/dev/null)
 unzip -q "$W"/dbeaver-sql-autocomplete/build/sql-ghost-text-*-p2.zip -d "$SGT"
 (cd "$W/dbeaver-sql-autocomplete" && git checkout -q -- META-INF/MANIFEST.MF)
-EXTRA_SRC="$EXTRA" bash tools/portable.sh "$SGT" https://dbeaver.io/update/office/latest/
+EXTRA_SRC="$EXTRA" bash tools/portable.sh "$SGT"
